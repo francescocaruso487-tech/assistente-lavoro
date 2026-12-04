@@ -104,7 +104,7 @@ function form(d={},title="Controlla e salva"){
  const f={};const box=el("form",{class:"box"},el("strong",{},title));
  const field=(k,l,type="text")=>{f[k]=el("input",{type});f[k].value=d[k]||"";box.append(el("label",{},l,f[k]))};
  field("persona","Chi me l'ha chiesto");
- f.polo=el("select",{},el("option",{value:""},"Scegli…"),...poli().map(p=>el("option",{value:p},p)));f.polo.value=d.polo||"";box.append(el("label",{},"Polo / UT",f.polo));
+ f.polo=el("select",{},el("option",{value:""},"Scegli…"),...poli().map(p=>el("option",{value:p},p)));f.polo.value=d.polo||"";box.append(el("label",{},"Polo/UT",f.polo));
  field("cosa","Cosa mi ha chiesto");field("contratto","Contratto o cantiere (facoltativo)");field("scadenza","Scadenza","date");field("ora","Ora (facoltativa)","time");
  const known=()=>{const p=trovaPersona(f.persona.value);if(p){f.persona.value=p.nome;if(!f.polo.value&&poliDi(p).length===1)f.polo.value=poliDi(p)[0]}};
  f.persona.onchange=known;known();
@@ -137,7 +137,7 @@ async function apply(actions,undo,lines){
    lines.push(`Rubrica: ${nuovo.nome} · ${[nuovo.ruolo,nuovo.azienda,poliDi(nuovo).join(", ")||"polo da indicare",nuovo.telefono].filter(Boolean).join(" · ")}`);continue}
   if(x.tipo==="nuova"){const d=clean(x);
    if(d.persona){const p=trovaPersona(d.persona);if(p){d.persona=p.nome;if(!d.polo&&poliDi(p).length===1)d.polo=poliDi(p)[0]}}
-   if(!d.cosa)continue;if(!d.polo){lines.push(`Non segnato, manca il polo: ${d.cosa}${d.persona?" ("+d.persona+")":""}`);continue}
+   if(!d.cosa)continue;if(!d.polo){lines.push(`Non segnato, manca il polo/UT: ${d.cosa}${d.persona?" ("+d.persona+")":""}`);continue}
    const o={persona:"",contratto:"",scadenza:"",ora:"",...d,id:newId(),creata:Date.now(),fatta:false};
    await save("richieste",o);undo.push(()=>remove("richieste",o.id));
    if(o.persona)await assicuraPersona(o.persona,o.polo,"",undo);
@@ -159,17 +159,19 @@ async function gemini(prompt){
   if(r.status===401||r.status===403)r=await fetch(url+"?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body}); // chiavi nuove "AQ." e vecchie "AIza"
   if(r.ok){const j=await r.json();const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("");
    const s=t.indexOf("{"),e=t.lastIndexOf("}");return JSON.parse(t.slice(s,e+1))}
-  ultimo=r.status;if(r.status===400||r.status===401||r.status===403){const e=new Error("chiave");e.code="chiave";throw e}
+  ultimo=r.status;let det="";try{const j=await r.json();det=(j.error&&(j.error.status||"")+" "+(j.error.message||"")).trim().slice(0,160)}catch(x){}
+  if(r.status===400||r.status===401||r.status===403){const e=new Error("chiave");e.code="chiave";e.dettaglio=r.status+" "+det;throw e}
   // 404 = modello non disponibile, 429 = limite raggiunto, 5xx = sovraccarico: provo il modello successivo
  }
- const e=new Error("gemini "+ultimo);e.code=ultimo===429?"limite":"rete";throw e}
+ const e=new Error("gemini "+ultimo);e.code=ultimo===429?"limite":"rete";e.dettaglio=ultimo?"errore "+ultimo:"";throw e}
 
+let attesaRete=false;
 async function ask(){
  if(busy)return;
  const text=$("#text").value.trim();if(!text){status("Dimmi o scrivi qualcosa.");return}
  const out=$("#out");out.replaceChildren();
- if(!conf(K.key)){status("Manca la chiave Gemini (⚙️ in alto): intanto compila a mano.");out.append(form(localParse(text)));return}
- if(!navigator.onLine){status("Sei offline: compila a mano, si sincronizza dopo.");out.append(form(localParse(text)));return}
+ if(!conf(K.key)){bubble("Mi manca la chiave Gemini: incollala in ⚙️ in alto e poi premi di nuovo Invia.");impostazioni();return}
+ if(!navigator.onLine){bubble("Sei senza rete: ho tenuto il testo e lo invio da solo appena torna la connessione.");attesaRete=true;return}
  busy=true;$("#send").disabled=true;$("#text").value="";bubble(text,true);status("Sto pensando…");zitto();
  const undo=[],lines=[];
  try{
@@ -190,6 +192,8 @@ Regole:
 - "Lazio Sud" è il "Polo Lazio".
 - "cosa" è l'OGGETTO della richiesta: riscrivilo tu in modo chiaro e breve, come un titolo (es. "Foto matricole dei gruppi di misura", "Preventivo allaccio via Roma 12"), correggendo gli errori di dettatura; non copiare la frase intera. I dettagli utili (indirizzi, numeri, quantità) restano dentro "cosa".
 - Se l'oggetto non è chiaro (es. "vuole quella cosa"), NON creare l'azione e chiedi di cosa si tratta.
+- ATTIVITÀ MIE: non tutto arriva da una telefonata. Se l'utente dice cose che deve fare lui (es. "devo fare la contabilità del Polo Campania", "devo contabilizzare il cantiere di via Roma", "devo fare la pratica per l'UT Caserta Nord"), crea una "nuova" con "persona" VUOTA e il polo/UT indicato.
+- Compili SEMPRE tu: non chiedere mai di compilare moduli. Chiedi a voce solo ciò che manca davvero (di solito il polo/UT), una cosa per volta.
 - "nuova": per ogni cosa da annotare. Servono "cosa" e "polo" (preso dalla rubrica se la persona è nota; usa esattamente uno dei Poli/UT validi). Se il polo manca o è ambiguo NON creare l'azione: chiedilo in "risposta"; quando risponde, crea la richiesta usando la conversazione.
 - "completa": ha fatto una richiesta aperta (indica id). "modifica": cambia una richiesta (id e solo i campi da cambiare).
 - Se non è chiaro quale richiesta intende, chiedi.
@@ -205,14 +209,14 @@ Regole:
   say(a,riapri?()=>{if(!busy&&!listening)apriMic()}:null)
  }catch(e){console.error(e);$("#text").value=text;
   if(undo.length){bubble(["Ho registrato solo in parte:",...lines].join("\n"));$("#text").value="";status("Controlla l'elenco.")}
-  else{status(e.code==="chiave"?"La chiave Gemini non funziona: controllala in ⚙️. Intanto compila a mano.":e.code==="limite"?"Limite gratuito di Gemini raggiunto per ora: compila a mano.":"Non sono riuscito a segnarlo: riprova o compila a mano.");out.append(form(localParse(text)))}}
+  else{status("");bubble(e.code==="chiave"?"Google non accetta la chiave Gemini"+(e.dettaglio?" (dice: "+e.dettaglio+")":"")+". Controllala in ⚙️ con «Prova la chiave». Il testo è rimasto qui sotto.":e.code==="limite"?"Ho finito per ora le richieste gratuite di Gemini. Il testo è rimasto qui sotto: riprova tra qualche minuto.":"Non riesco a parlare con Gemini adesso"+(e.dettaglio?" ("+e.dettaglio+")":"")+". Il testo è rimasto qui sotto: premi Invia per riprovare.")}}
  finally{busy=false;$("#send").disabled=false}}
 
 // ---------- Viste ----------
 function card(i){
  const cls=i.fatta?"done":i.scadenza&&i.scadenza<today()?"late":i.scadenza===today()?"today":"";
  const due=i.scadenza?(cls==="late"?"SCADUTA ":cls==="today"?"OGGI ":"Entro ")+fmt(i.scadenza)+(i.ora?" "+i.ora:""):"Senza scadenza";
- const c=el("div",{class:"it "+cls},el("div",{},el("strong",{},i.cosa)),el("div",{class:"meta"},[i.persona||"Persona non indicata",i.polo,i.contratto].filter(Boolean).join(" · ")),el("div",{class:"meta"},`${due} · segnata il ${when(i.creata)}`));
+ const c=el("div",{class:"it "+cls},el("div",{},el("strong",{},i.cosa)),el("div",{class:"meta"},[i.persona||"Attività mia",i.polo,i.contratto].filter(Boolean).join(" · ")),el("div",{class:"meta"},`${due} · segnata il ${when(i.creata)}`));
  let sure=false;const del=el("button",{onclick:()=>{if(!sure){sure=true;del.textContent="Confermi?";return}safe(()=>remove("richieste",i.id))}},"Elimina");
  c.append(el("div",{class:"row"},el("button",{onclick:()=>safe(()=>save("richieste",{...i,fatta:!i.fatta}))},i.fatta?"Riapri":"Fatta"),el("button",{onclick:()=>{$("#out").replaceChildren(form(i,"Modifica"));$("#out").scrollIntoView()}},"Modifica"),del));
  return c}
@@ -228,8 +232,8 @@ function render(){
  else if(tab==="Poli"){v.append(el("div",{class:"grid"},...poli().map(p=>{const l=open.filter(i=>i.polo===p).sort((a,b)=>a.creata-b.creata);return el("div",{},el("h2",{},`${p} (${l.length})`),...l.map(card))})))}
  else if(tab==="Cronologia"||tab==="Fatte"){const l=tutte.filter(i=>match(i)&&(tab==="Cronologia"||i.fatta)).sort((a,b)=>b.creata-a.creata);if(!l.length)return empty("Ancora niente qui.");v.append(el("div",{class:"grid"},...l.map(card)))}
  else{const l=pers.filter(p=>!q||norm([p.nome,p.ruolo,p.azienda,...poliDi(p),...(p.alias||[])].join(" ")).includes(q));
-  v.append(el("div",{class:"row"},el("button",{class:"pri",onclick:()=>{$("#out").replaceChildren(formContatto());$("#out").scrollIntoView()}},"Aggiungi contatto")),
-   el("p",{class:"note"},"Tocca un nome per chiamarlo o modificarlo. Per spostare una figura Italgas tieni premuto ⠿ e trascinala su un altro polo: le richieste già aperte restano sul vecchio polo."));
+  v.append(el("div",{class:"row"},el("button",{class:"pri",onclick:()=>scheda({})},"Aggiungi contatto")),
+   el("p",{class:"note"},"Tocca un nome per aprire la sua scheda. Per spostare una figura Italgas tieni premuto ⠿ e trascinala su un altro polo: le richieste già aperte restano sul vecchio polo."));
   if(!pers.length)return empty("La rubrica si riempie da sola quando salvi una richiesta, oppure aggiungi i contatti a mano.");
   const colonne=[...poli(),""].filter(p=>p?(!q||l.some(x=>poliDi(x).includes(p))):l.some(x=>!poliDi(x).length));
   const org=el("div",{class:"org"});
@@ -250,12 +254,18 @@ function riga(x,polo,tutte){
  const sotto=[SIGLA[x.ruolo],x.ruolo==="Direzione lavori"&&senzaAccenti(x.azienda)===senzaAccenti(x.nome)?"":x.azienda,altri.length?"anche "+altri.map(a=>a.replace(/^Polo /,"")).join(", "):"",aperte?aperte+" aperte":""].filter(Boolean).join(" · ");
  const r=el("div",{class:"pers"});
  if(ITALGAS.has(x.ruolo)){const h=el("span",{class:"handle",title:"Tieni premuto e trascina su un altro polo","aria-label":"Sposta "+x.nome},"⠿");h.onpointerdown=ev=>trascina(ev,x,r);r.append(h)}
- const az=el("div",{class:"az",hidden:""});
- r.append(el("div",{class:"nm",onclick:()=>{az.hidden=!az.hidden}},el("strong",{},x.nome),sotto?el("div",{class:"meta"},sotto):""),az);
- let sure=false;const del=el("button",{onclick:()=>{if(!sure){sure=true;del.textContent="Confermi?";return}safe(()=>remove("persone",x.id))}},"Togli");
- if(x.telefono)az.append(el("button",{onclick:()=>location.href="tel:"+x.telefono.replace(/[^\d+]/g,"")},"Chiama "+x.telefono));
- az.append(el("button",{onclick:()=>{$("#search").value=x.nome;tab="Cronologia";render()}},"Richieste"),el("button",{onclick:()=>{$("#out").replaceChildren(formContatto(x));$("#out").scrollIntoView()}},"Modifica"),del);
+ r.append(el("div",{class:"nm",onclick:()=>scheda(x)},el("strong",{},x.nome),sotto?el("div",{class:"meta"},sotto):""));
  return r}
+// Schedina della persona: si apre sopra la pagina, con i campi modificabili
+function scheda(x){
+ const ov=el("div",{class:"modal",onclick:e=>{if(e.target===ov)ov.remove()}});const chiudi=()=>ov.remove();
+ const f=formContatto(x,chiudi);
+ if(x.id){const az=el("div",{class:"row"});let sure=false;
+  const del=el("button",{type:"button",onclick:async()=>{if(!sure){sure=true;del.textContent="Confermi?";return}await safe(()=>remove("persone",x.id));chiudi()}},"Togli");
+  if(x.telefono)az.append(el("button",{type:"button",onclick:()=>location.href="tel:"+x.telefono.replace(/[^\d+]/g,"")},"Chiama"));
+  az.append(el("button",{type:"button",onclick:()=>{chiudi();$("#search").value=x.nome;tab="Cronologia";render()}},"Vedi richieste"),del);
+  f.insertBefore(az,f.children[1])}
+ ov.append(f);document.body.append(ov)}
 // Trascinamento col dito (o col mouse) da un polo all'altro
 function trascina(ev,p,card){
  ev.preventDefault();const h=ev.currentTarget;try{h.setPointerCapture(ev.pointerId)}catch(e){}
@@ -277,22 +287,23 @@ async function sposta(p,nuovo){
  const box=el("div",{class:"box"},`${p.nome} ora è su ${nuovo} (prima: ${da}). Le richieste già aperte restano dove sono nate; le nuove andranno su ${nuovo}.`,el("div",{class:"row"},u,el("button",{onclick:()=>box.remove()},"Ok")));
  $("#out").replaceChildren(box);history.push({nota:`${p.nome} (${p.ruolo}) spostato da ${da} a ${nuovo}`})}
 
-function formContatto(d={}){
+function formContatto(d={},chiudi){
  const nome=el("input",{type:"text"});nome.value=d.nome||"";const tel=el("input",{type:"tel"});tel.value=d.telefono||"";
  const azienda=el("input",{type:"text"});azienda.value=d.azienda||"";const alias=el("input",{type:"text",placeholder:"Es. Tecno LS, Tecnoellesse"});alias.value=(d.alias||[]).join(", ");
  const ruolo=el("select",{},el("option",{value:""},"Scegli…"),...RUOLI.map(r=>el("option",{value:r},r)));ruolo.value=d.ruolo||"";
  const mie=new Set(poliDi(d));const spunte=poli().map(p=>{const c=el("input",{type:"checkbox",value:p,style:"width:auto;margin-right:6px"});c.checked=mie.has(p);return el("label",{style:"display:inline-flex;align-items:center;margin-right:12px;color:var(--ink)"},c,p)});
  const box=el("form",{class:"box"},el("strong",{},d.id?"Modifica contatto":"Nuovo contatto"),el("label",{},"Nome e cognome (o nome della ditta)",nome),el("label",{},"Ruolo",ruolo),el("label",{},"Ditta / società",azienda),
-  el("label",{},"Polo / UT (uno per le figure Italgas, anche più di uno per subappalti, amianto e DL)"),el("div",{},...spunte),
+  el("label",{},"Polo/UT (uno per le figure Italgas; anche più di uno per subappalti, amianto e DL)"),el("div",{},...spunte),
   el("label",{},"Telefono (facoltativo)",tel),el("label",{},"Altri nomi con cui lo chiami (facoltativo)",alias),
-  el("div",{class:"row"},el("button",{class:"pri",type:"submit"},"Salva"),el("button",{type:"button",onclick:()=>box.remove()},"Annulla")));
+  el("div",{class:"row"},el("button",{class:"pri",type:"submit"},"Salva"),el("button",{type:"button",onclick:()=>fine()},"Annulla")));
+ const fine=()=>chiudi?chiudi():box.remove();
  box.onsubmit=async e=>{e.preventDefault();const n=nome.value.trim();if(!n){status("Scrivi almeno il nome.");return}
   const scelti=spunte.map(l=>l.firstChild).filter(c=>c.checked).map(c=>c.value);
   if(ITALGAS.has(ruolo.value)&&scelti.length>1){status("Le figure Italgas stanno su un solo polo: lasciane spuntato uno.");return}
   const doppio=vivi(people).find(p=>p.id!==d.id&&senzaAccenti(p.nome).trim()===parole(n).join(" "));if(doppio){status(n+" è già in rubrica: usa Modifica su quella scheda.");return}
   await safe(async()=>{await save("persone",{...d,id:d.id||newId(),nome:n,ruolo:ruolo.value,azienda:azienda.value.trim(),poli:scelti,polo:scelti[0]||"",telefono:tel.value.trim(),alias:alias.value.split(",").map(s=>s.trim()).filter(Boolean)});
    if(d.id&&d.nome&&d.nome!==n)for(const i of vivi(items).filter(i=>i.persona===d.nome))await save("richieste",{...i,persona:n})}); // rinomina anche nelle richieste
-  box.remove();status("Contatto salvato.")};
+  fine();status("Contatto salvato.")};
  return box}
 
 // ---------- Impostazioni ----------
@@ -304,6 +315,9 @@ function impostazioni(){
  const tok=inp(K.tok,"Facoltativo: codice GitHub (ghp_…)");
  const f=el("form",{class:"box",autocomplete:"off"},el("strong",{},"Impostazioni"),
   el("label",{},"Chiave Gemini (Google AI Studio)",key),el("small",{},"La prendi gratis su ",el("a",{href:"https://aistudio.google.com/apikey",target:"_blank",rel:"noopener"},"aistudio.google.com/apikey"),". Resta solo su questo dispositivo."),
+  el("div",{class:"row"},el("button",{type:"button",onclick:async ev=>{const b=ev.target;const prima=conf(K.key);if(key.value!==key.dataset.orig)localStorage.setItem(K.key,key.value.trim());b.textContent="Provo…";
+   try{await gemini('Rispondi solo con JSON {"ok":true}');b.textContent="✓ La chiave funziona"}catch(e){b.textContent="✗ "+(e.code==="chiave"?"Chiave rifiutata: ":e.code==="limite"?"Limite raggiunto: ":"Errore: ")+(e.dettaglio||"")}
+   if(key.value===key.dataset.orig)localStorage.setItem(K.key,prima)}},"Prova la chiave")),
   el("label",{},"Modello",mod),el("small",{},"Se uno non risponde o finisce il limite, provo da solo il successivo."),
   el("label",{},"Sincronizzazione telefono/PC",tok),el("small",{},"Con un codice GitHub che può solo gestire i Gist, i dati restano uguali su tutti i dispositivi. Usa lo stesso codice su telefono e PC."),
   el("div",{class:"row"},el("button",{class:"pri",type:"submit"},"Salva"),el("button",{type:"button",onclick:()=>s.hidden=true},"Chiudi")),
@@ -356,7 +370,6 @@ function microfono(){
 
 // ---------- Avvio ----------
 $("#search").oninput=render;$("#send").onclick=()=>{daVoce=false;ask()};$("#opt").onclick=impostazioni;
-$("#manual").onclick=()=>$("#out").replaceChildren(form(localParse($("#text").value.trim()),"Nuova richiesta"));
 $("#voice").textContent="Voce: "+(speakOn?"accesa":"spenta");
 $("#voice").onclick=()=>{if(!("speechSynthesis" in window)){status("La risposta vocale non è disponibile qui.");return}speakOn=!speakOn;localStorage.setItem(K.voce,speakOn?"1":"0");$("#voice").textContent="Voce: "+(speakOn?"accesa":"spenta");if(!speakOn)zitto()};
 $("#addpolo").onclick=()=>{const i=el("input",{placeholder:"Nome del polo o UT"});const f=el("form",{class:"box"},i,el("div",{class:"row"},el("button",{class:"pri"},"Aggiungi")));f.onsubmit=e=>{e.preventDefault();const n=i.value.trim();if(!n)return;poliExtra={lista:[...new Set([...poliExtra.lista,n])],agg:Date.now()};salvaLocale();pianificaSync();render();f.remove()};$("#extra").replaceChildren(f)};
@@ -368,11 +381,18 @@ $("#csv").onclick=()=>{const c=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v
 try{const m=location.hash.match(/cfg=([^&]+)/);if(m){const c=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
  if(c.k)localStorage.setItem(K.key,c.k);if(c.t){if(c.t!==conf(K.tok))localStorage.removeItem(K.gist);localStorage.setItem(K.tok,c.t)}if(c.m)localStorage.setItem(K.model,c.m);
  window.history.replaceState(null,"",location.pathname+location.search)}}catch(e){}
-caricaLocale();loaded=true;render();microfono();
+caricaLocale();
+for(const p of people)if(p.azienda==="Cogigas"){p.azienda="Congigas";p.agg=Date.now()} // nome corretto della ditta
+// Link della rubrica: #rubrica=... carica l'organigramma senza scaricare file
+try{const m=location.hash.match(/rubrica=([^&]+)/);if(m){const lista=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
+ const pers=lista.map(a=>({id:"org"+parole(a[0]).join(""),nome:a[0],ruolo:a[1]||"",azienda:a[2]||"",poli:a[3]||[],polo:(a[3]||[])[0]||"",telefono:"",alias:a[4]||[]}));
+ const r=importaPersone(pers);salvaLocale();tab="Rubrica";setTimeout(()=>{status(`Rubrica caricata: ${r.nuove} contatti nuovi, ${r.aggiornate} completati.`);pianificaSync()},500);
+ window.history.replaceState(null,"",location.pathname+location.search)}}catch(e){console.error(e)}
+loaded=true;render();microfono();
 if(!conf(K.key)){status("Primo avvio: tocca ⚙️ in alto e incolla la chiave Gemini.");impostazioni()}
 if(conf(K.tok))sincronizza();
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")sincronizza()});
-window.addEventListener("online",sincronizza);window.addEventListener("focus",sincronizza);
+window.addEventListener("online",()=>{sincronizza();if(attesaRete&&$("#text").value.trim()){attesaRete=false;ask()}});window.addEventListener("focus",sincronizza);
 setInterval(sincronizza,2*60*1000); // sincronizzazione automatica ogni 2 minuti, anche con l'app lasciata aperta
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{}); // chiede al browser di non cancellare i dati
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});

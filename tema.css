@@ -103,3 +103,8 @@ body{padding-top:0}
  .org-tabs button{flex:0 0 auto;border:none;border-radius:999px;padding:7px 13px;font-size:13.5px;background:var(--card);color:var(--ink);box-shadow:var(--ombra);white-space:nowrap}
  .org-tabs button.on{background:var(--acc);color:var(--onacc);font-weight:600}
 }
+/* Collegamenti e perché */
+.meta.perche{font-style:italic}
+.it.nota{border-left:4px solid var(--acc)}
+.colleg{background:var(--soft,var(--bg));border-radius:16px;padding:10px 12px;margin:6px 0 10px}
+.colleg .meta{margin-top:3px}

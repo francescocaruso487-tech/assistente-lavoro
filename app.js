@@ -211,6 +211,7 @@ function impostazioni(){
  f.onsubmit=e=>{e.preventDefault();
   localStorage.setItem(K.key,key.value.trim());localStorage.setItem(K.model,mod.value);
   const vecchio=conf(K.tok);localStorage.setItem(K.tok,tok.value.replace(/\s+/g,""));if(vecchio!==tok.value.trim())localStorage.removeItem(K.gist);
+  const tk=conf(K.tok);if(tk.startsWith("ghp_")&&tk.length!==40){status("Il codice GitHub sembra incompleto ("+tk.length+" caratteri invece di 40): ricopialo col tasto Copia di GitHub.");return}
   s.hidden=true;status("Impostazioni salvate.");if(conf(K.tok))sincronizza();else syncMsg("")};
  s.replaceChildren(f);s.hidden=false}
 function scarica(nome,testo,tipo){const a=el("a",{href:URL.createObjectURL(new Blob([testo],{type:tipo})),download:nome});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}

@@ -60,7 +60,7 @@ async function sincronizza(){
   }
   localStorage.setItem(K.gist,gid);localStorage.setItem(K.sync,Date.now());
   syncMsg("Sincronizzato alle "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}));
- }catch(e){console.error(e);syncMsg(e.status===401?"Sincronizzazione: codice GitHub non valido, controllalo nelle impostazioni.":"Sincronizzazione non riuscita, riprovo più tardi.")}
+ }catch(e){console.error(e);syncMsg(e.status===401?"Sincronizzazione: GitHub dice che il codice non è valido o è scaduto (errore 401). Ricrealo e incollalo in ⚙️.":(e.status===403||e.status===404)?"Sincronizzazione: il codice GitHub non ha il permesso per i Gist (errore "+e.status+"). Ricrealo spuntando \"gist\".":"Sincronizzazione non riuscita ("+(e.status?"errore "+e.status:"rete")+"), riprovo più tardi.")}
  finally{syncing=false}
 }
 
@@ -210,7 +210,7 @@ function impostazioni(){
   el("div",{class:"row"},el("button",{type:"button",onclick:esportaBackup},"Salva copia dei dati"),el("button",{type:"button",onclick:importaBackup},"Ripristina copia")));
  f.onsubmit=e=>{e.preventDefault();
   localStorage.setItem(K.key,key.value.trim());localStorage.setItem(K.model,mod.value);
-  const vecchio=conf(K.tok);localStorage.setItem(K.tok,tok.value.trim());if(vecchio!==tok.value.trim())localStorage.removeItem(K.gist);
+  const vecchio=conf(K.tok);localStorage.setItem(K.tok,tok.value.replace(/\s+/g,""));if(vecchio!==tok.value.trim())localStorage.removeItem(K.gist);
   s.hidden=true;status("Impostazioni salvate.");if(conf(K.tok))sincronizza();else syncMsg("")};
  s.replaceChildren(f);s.hidden=false}
 function scarica(nome,testo,tipo){const a=el("a",{href:URL.createObjectURL(new Blob([testo],{type:tipo})),download:nome});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}

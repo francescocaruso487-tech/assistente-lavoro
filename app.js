@@ -207,6 +207,8 @@ function impostazioni(){
   el("label",{},"Modello",mod),el("small",{},"Se uno non risponde o finisce il limite, provo da solo il successivo."),
   el("label",{},"Sincronizzazione telefono/PC",tok),el("small",{},"Con un codice GitHub che può solo gestire i Gist, i dati restano uguali su tutti i dispositivi. Usa lo stesso codice su telefono e PC."),
   el("div",{class:"row"},el("button",{class:"pri",type:"submit"},"Salva"),el("button",{type:"button",onclick:()=>s.hidden=true},"Chiudi")),
+  el("div",{class:"row"},el("button",{type:"button",onclick:linkConfig},"Copia link di configurazione")),
+  el("small",{},"Il link contiene chiave e codice: aprilo su un altro dispositivo per configurarlo in un colpo. Non condividerlo."),
   el("div",{class:"row"},el("button",{type:"button",onclick:esportaBackup},"Salva copia dei dati"),el("button",{type:"button",onclick:importaBackup},"Ripristina copia")));
  f.onsubmit=e=>{e.preventDefault();
   // salvo solo i campi che hai davvero cambiato, così un riempimento automatico del browser non sovrascrive nulla
@@ -216,6 +218,10 @@ function impostazioni(){
   s.hidden=true;status("Impostazioni salvate.");if(conf(K.tok))sincronizza();else syncMsg("")};
  s.replaceChildren(f);s.hidden=false}
 function scarica(nome,testo,tipo){const a=el("a",{href:URL.createObjectURL(new Blob([testo],{type:tipo})),download:nome});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+async function linkConfig(){
+ const c=btoa(unescape(encodeURIComponent(JSON.stringify({k:conf(K.key),t:conf(K.tok),m:conf(K.model)}))));
+ const u=location.origin+location.pathname+"#cfg="+encodeURIComponent(c);
+ try{await navigator.clipboard.writeText(u);status("Link copiato. Incollalo nel browser dell'altro dispositivo.")}catch(e){prompt("Copia questo link:",u)}}
 function esportaBackup(){scarica(`assistente-backup-${today()}.json`,JSON.stringify({richieste:items,persone:people,poli:poliExtra}),"application/json")}
 function importaBackup(){const i=el("input",{type:"file",accept:".json,application/json"});i.onchange=async()=>{try{const d=JSON.parse(await i.files[0].text());
  items=unisci(items,d.richieste);people=unisci(people,d.persone);if(d.poli&&(d.poli.agg||0)>(poliExtra.agg||0))poliExtra=d.poli;salvaLocale();pianificaSync();render();status("Copia ripristinata.")}catch(e){status("File non valido.")}};i.click()}
@@ -249,6 +255,10 @@ $("#csv").onclick=()=>{const c=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v
  const rows=[["Segnata il","Persona","Polo/UT","Richiesta","Contratto","Scadenza","Ora","Stato"],...vivi(items).sort((a,b)=>a.creata-b.creata).map(i=>[new Date(i.creata).toLocaleString("it-IT"),i.persona,i.polo,i.cosa,i.contratto,fmt(i.scadenza),i.ora,i.fatta?"Fatta":"Aperta"])];
  scarica("richieste.csv","﻿"+rows.map(r=>r.map(c).join(";")).join("\r\n"),"text/csv;charset=utf-8")};
 
+// Link di configurazione: #cfg=... salva chiave e codice in un colpo (utile se il browser cancella i dati alla chiusura)
+try{const m=location.hash.match(/cfg=([^&]+)/);if(m){const c=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
+ if(c.k)localStorage.setItem(K.key,c.k);if(c.t){if(c.t!==conf(K.tok))localStorage.removeItem(K.gist);localStorage.setItem(K.tok,c.t)}if(c.m)localStorage.setItem(K.model,c.m);
+ window.history.replaceState(null,"",location.pathname+location.search)}}catch(e){}
 caricaLocale();loaded=true;render();microfono();
 if(!conf(K.key)){status("Primo avvio: tocca ⚙️ in alto e incolla la chiave Gemini.");impostazioni()}
 if(conf(K.tok))sincronizza();

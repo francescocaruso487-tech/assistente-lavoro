@@ -124,9 +124,11 @@ function localParse(t){
  const d=new Date();let s="";if(/dopodomani/.test(n)){d.setDate(d.getDate()+2);s=iso(d)}else if(/domani/.test(n)){d.setDate(d.getDate()+1);s=iso(d)}else if(/stasera|oggi|stamattina/.test(n))s=iso(d);
  return{persona:p?p.nome:"",polo:polo||(p&&poliDi(p).length===1?poliDi(p)[0]:""),cosa:t,scadenza:s}}
 
-function bubble(t,me){const d=el("div",{class:me?"me":""},t);const c=$("#chat");c.append(d);while(c.children.length>8)c.firstChild.remove();d.scrollIntoView({block:"nearest"});return d}
-const FIELDS=["persona","con","polo","cosa","contratto","scadenza","ora"];
-function clean(x){const d={};for(const k of FIELDS)if(x[k]!=null&&x[k]!=="")d[k]=String(x[k]).trim();if(d.polo&&!poli().includes(d.polo))delete d.polo;if(d.scadenza&&!/^\d{4}-\d\d-\d\d$/.test(d.scadenza))delete d.scadenza;return d}
+// La conversazione sparisce da sola dopo un po' (resta di più se c'è il pulsante Annulla)
+let pulisciT=null;function pulisciChat(ms){clearTimeout(pulisciT);pulisciT=setTimeout(()=>{if(busy||listening)return pulisciChat(4000);$("#chat").replaceChildren();status("")},ms)}
+function bubble(t,me){clearTimeout(pulisciT);const d=el("div",{class:me?"me":""},t);const c=$("#chat");c.append(d);while(c.children.length>8)c.firstChild.remove();d.scrollIntoView({block:"nearest"});return d}
+const FIELDS=["persona","con","polo","cosa","contratto","scadenza","ora","tipo"];
+function clean(x){const d={};for(const k of FIELDS)if(x[k]!=null&&x[k]!=="")d[k]=String(x[k]).trim();if(d.polo&&!poli().includes(d.polo))delete d.polo;if(d.scadenza&&!/^\d{4}-\d\d-\d\d$/.test(d.scadenza))delete d.scadenza;if(d.tipo&&d.tipo!=="appuntamento")d.tipo="scadenza";return d}
 async function apply(actions,undo,lines){
  for(const x of actions){
   if(x.tipo==="contatto"){const nome=String(x.persona||"").trim();if(!nome)continue;const polo=poli().includes(x.polo)?x.polo:"";const ruolo=RUOLI.includes(x.ruolo)?x.ruolo:"";
@@ -143,7 +145,7 @@ async function apply(actions,undo,lines){
    const o={persona:"",con:"",contratto:"",scadenza:"",ora:"",...d,id:newId(),creata:Date.now(),fatta:false};
    await save("richieste",o);undo.push(()=>remove("richieste",o.id));
    if(o.persona)await assicuraPersona(o.persona,o.polo,"",undo);
-   lines.push(`Segnato: ${o.cosa} · ${[o.persona||"attività mia",o.con&&"con "+o.con,o.polo,o.scadenza&&"entro "+fmt(o.scadenza),o.ora].filter(Boolean).join(" · ")}`)}
+   lines.push(`Segnato: ${o.cosa} · ${[o.persona||"attività mia",o.con&&"con "+o.con,o.polo,o.scadenza&&(o.tipo==="appuntamento"?"il ":"entro ")+fmt(o.scadenza),o.ora].filter(Boolean).join(" · ")}`)}
   else{const old=vivi(items).find(i=>i.id===x.id);if(!old)continue;
    const o=x.tipo==="completa"?{...old,fatta:true}:x.tipo==="modifica"?{...old,...clean(x)}:null;if(!o||!o.cosa||!o.polo)continue;
    await save("richieste",o);undo.push(()=>save("richieste",old));
@@ -185,7 +187,7 @@ Rubrica (persone già note): ${JSON.stringify(vivi(people).map(p=>({nome:p.nome,
 Richieste aperte: ${JSON.stringify(list)}
 Conversazione recente: ${JSON.stringify(history.slice(-8))}
 Nuovo messaggio (può venire da dettatura, con errori): ${JSON.stringify(text)}
-Rispondi SOLO con JSON: {"azioni":[{"tipo":"nuova"|"completa"|"modifica"|"contatto","id":"","persona":"","con":"","polo":"","cosa":"","contratto":"","scadenza":"AAAA-MM-GG","ora":"HH:MM","telefono":"","ruolo":"","azienda":"","squadra":""}],"risposta":"","domanda":false}
+Rispondi SOLO con JSON: {"azioni":[{"tipo":"nuova"|"completa"|"modifica"|"contatto","id":"","persona":"","con":"","polo":"","tipo":"scadenza"|"appuntamento","cosa":"","contratto":"","scadenza":"AAAA-MM-GG","ora":"HH:MM","telefono":"","ruolo":"","azienda":"","squadra":""}],"risposta":"","domanda":false}
 Regole:
 - PERSONE: una persona della Rubrica è sempre la stessa persona. Riconoscila anche se l'utente dice solo il nome ("Simone"), solo il cognome ("Rossi"), nome e cognome invertiti o storpiati dalla dettatura ("Simone Rosi"). In "persona" scrivi SEMPRE il nome completo esattamente come in Rubrica. Se la persona ha un solo polo usalo senza chiederlo. Le figure Italgas (responsabile, tecnico, focal point) hanno un solo polo: quello attuale in Rubrica. Ditte, subappaltatori, amianto e direzione lavori possono coprire più poli: se ne copre più di uno e dal messaggio non si capisce quale, chiedi il polo. Si può riconoscere una persona anche dalla ditta (es. "quelli di Papaleo"). Se più persone della Rubrica possono corrispondere (es. due "Simone"), chiedi quale intende (domanda:true). Se nella conversazione recente si parlava già di una persona, "lui/lei" o il solo nome si riferiscono a quella.
 - Se la persona non è in Rubrica, è nuova: scrivi nome e cognome come detti (iniziali maiuscole).
@@ -196,6 +198,7 @@ Regole:
 - Se l'oggetto non è chiaro (es. "vuole quella cosa"), NON creare l'azione e chiedi di cosa si tratta.
 - SOCIETÀ: ogni persona appartiene a una società: Italgas (committente: responsabili, tecnici, focal point), Campania Gas (l'impresa dell'utente e i suoi colleghi), i subappaltatori, le ditte amianto e le direzioni lavori (che controllano i lavori, con CSE e CSP). Quando aggiungi un contatto indica la società in "azienda".
 - COLLEGHI: l'utente lavora per l'impresa Campania Gas. I colleghi (ruolo "${COLLEGA}" in Rubrica, a volte con una squadra) non hanno un polo fisso. Se dice "lunedì vado con Antonio al Polo Napoli", è un'attività sua: "persona" VUOTA, "con" = nome completo del collega, polo/UT e data indicati. Se nomina qualcuno che non è in Rubrica in un contesto da collega ("vado con…", "la mia squadra", "un collega"), chiedi se è un collega di Campania Gas (domanda:true); se dice di sì, crea anche un "contatto" con ruolo "${COLLEGA}" (ed eventuale squadra). Non serve tenere uscite o presenze delle squadre.
+- DATE: "entro venerdì", "per domani", "scade il 10" = "tipo":"scadenza" (data limite). "Lunedì alle 9 vado al cantiere", "riunione giovedì alle 15", "appuntamento con…", "sopralluogo martedì" = "tipo":"appuntamento" (giorno fissato, con "ora" se detta). Metti sempre la data in "scadenza" (AAAA-MM-GG), calcolandola da oggi.
 - ATTIVITÀ MIE: non tutto arriva da una telefonata. Se l'utente dice cose che deve fare lui (es. "devo fare la contabilità del Polo Campania", "devo contabilizzare il cantiere di via Roma", "devo fare la pratica per l'UT Caserta Nord"), crea una "nuova" con "persona" VUOTA e il polo/UT indicato.
 - Compili SEMPRE tu: non chiedere mai di compilare moduli. Chiedi a voce solo ciò che manca davvero (di solito il polo/UT), una cosa per volta.
 - "nuova": per ogni cosa da annotare. Servono "cosa" e "polo" (preso dalla rubrica se la persona è nota; usa esattamente uno dei Poli/UT validi). Se il polo manca o è ambiguo NON creare l'azione: chiedilo in "risposta"; quando risponde, crea la richiesta usando la conversazione.
@@ -210,28 +213,52 @@ Regole:
   const d=bubble([a,...lines].join("\n"));
   if(undo.length){const u=el("button",{onclick:async()=>{u.disabled=true;if(await safe(async()=>{while(undo.length){await undo[undo.length-1]();undo.pop()}})){u.textContent="Annullato";history.push({nota:"L'utente ha annullato l'ultima registrazione"})}else u.disabled=false}},"Annulla");d.append(u)}
   const riapri=daVoce&&apriMic&&(r.domanda===true||/\?\s*$/.test(a));
-  say(a,riapri?()=>{if(!busy&&!listening)apriMic()}:null)
+  const attesa=undo.length?20000:8000;
+  say(a,riapri?()=>{if(!busy&&!listening)apriMic()}:()=>pulisciChat(attesa));if(!speakOn)pulisciChat(attesa)
  }catch(e){console.error(e);$("#text").value=text;
   if(undo.length){bubble(["Ho registrato solo in parte:",...lines].join("\n"));$("#text").value="";status("Controlla l'elenco.")}
-  else{status("");bubble(e.code==="chiave"?"Google non accetta la chiave Gemini"+(e.dettaglio?" (dice: "+e.dettaglio+")":"")+". Controllala in ⚙️ con «Prova la chiave». Il testo è rimasto qui sotto.":e.code==="limite"?"Ho finito per ora le richieste gratuite di Gemini. Il testo è rimasto qui sotto: riprova tra qualche minuto.":"Non riesco a parlare con Gemini adesso"+(e.dettaglio?" ("+e.dettaglio+")":"")+". Il testo è rimasto qui sotto: premi Invia per riprovare.")}}
+  else{status("");pulisciChat(30000);bubble(e.code==="chiave"?"Google non accetta la chiave Gemini"+(e.dettaglio?" (dice: "+e.dettaglio+")":"")+". Controllala in ⚙️ con «Prova la chiave». Il testo è rimasto qui sotto.":e.code==="limite"?"Ho finito per ora le richieste gratuite di Gemini. Il testo è rimasto qui sotto: riprova tra qualche minuto.":"Non riesco a parlare con Gemini adesso"+(e.dettaglio?" ("+e.dettaglio+")":"")+". Il testo è rimasto qui sotto: premi Invia per riprovare.")}}
  finally{busy=false;$("#send").disabled=false}}
 
 // ---------- Viste ----------
+const giorno=s=>new Date(s+"T12:00").toLocaleDateString("it-IT",{weekday:"short",day:"2-digit",month:"2-digit"});
+// ---------- Calendario (mese o settimana, puntini sui giorni) ----------
+let calVista="mese",calRif=new Date(),calSel=today();
+function calendario(v,lista){
+ const perGiorno={};for(const i of lista)(perGiorno[i.scadenza]=perGiorno[i.scadenza]||[]).push(i);
+ const mese=calVista==="mese";const d0=new Date(calRif.getFullYear(),calRif.getMonth(),calRif.getDate());
+ let inizio,giorni;
+ if(mese){const primo=new Date(d0.getFullYear(),d0.getMonth(),1);inizio=new Date(primo);inizio.setDate(1-((primo.getDay()+6)%7));giorni=42}
+ else{inizio=new Date(d0);inizio.setDate(d0.getDate()-((d0.getDay()+6)%7));giorni=7}
+ const sposta=n=>{if(mese)calRif=new Date(d0.getFullYear(),d0.getMonth()+n,1);else{calRif=new Date(d0);calRif.setDate(d0.getDate()+7*n)}render()};
+ const titolo=mese?d0.toLocaleDateString("it-IT",{month:"long",year:"numeric"}):"Settimana dal "+inizio.toLocaleDateString("it-IT",{day:"2-digit",month:"long"});
+ v.append(el("div",{class:"calbar"},el("button",{onclick:()=>sposta(-1),"aria-label":"Precedente"},"‹"),el("strong",{},titolo),el("button",{onclick:()=>sposta(1),"aria-label":"Successivo"},"›")),
+  el("div",{class:"row"},el("button",{class:mese?"sel":"",onclick:()=>{calVista="mese";render()}},"Mese"),el("button",{class:mese?"":"sel",onclick:()=>{calVista="settimana";render()}},"Settimana"),el("button",{onclick:()=>{calRif=new Date();calSel=today();render()}},"Oggi")));
+ const g=el("div",{class:"cal"+(mese?"":" sett")},...["Lun","Mar","Mer","Gio","Ven","Sab","Dom"].map(n=>el("div",{class:"dow"},n)));
+ for(let k=0;k<giorni;k++){const d=new Date(inizio);d.setDate(inizio.getDate()+k);const s=iso(d);const l=(perGiorno[s]||[]).filter(i=>!i.fatta);
+  const cella=el("div",{class:"gg"+(s===today()?" oggi":"")+(s===calSel?" scelto":"")+(mese&&d.getMonth()!==d0.getMonth()?" fuori":""),onclick:()=>{calSel=s;render()}},el("div",{class:"num"},mese?String(d.getDate()):d.toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"short"})));
+  if(mese){const p=el("div",{class:"punti"});for(const i of l.slice(0,4))p.append(el("span",{class:"pt "+(i.tipo==="appuntamento"?"app":"sca")}));cella.append(p)}
+  else{for(const i of l.sort((a,b)=>(a.ora||"99").localeCompare(b.ora||"99")))cella.append(el("div",{class:"ev "+(i.tipo==="appuntamento"?"app":"sca")},(i.ora?i.ora+" · ":"")+i.cosa+(i.polo?" · "+i.polo.replace(/^Polo /,""):"")));if(!l.length)cella.append(el("div",{class:"vuoto"},"—"))}
+  g.append(cella)}
+ v.append(g,el("p",{class:"note"},el("span",{class:"pt app"})," appuntamento   ",el("span",{class:"pt sca"})," scadenza"));
+ const sel=(perGiorno[calSel]||[]).sort((a,b)=>(a.ora||"99").localeCompare(b.ora||"99"));
+ v.append(el("h2",{},new Date(calSel+"T12:00").toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"})),sel.length?el("div",{class:"grid"},...sel.map(card)):el("p",{class:"note"},"Niente in questo giorno."))}
 function card(i){
  const cls=i.fatta?"done":i.scadenza&&i.scadenza<today()?"late":i.scadenza===today()?"today":"";
- const due=i.scadenza?(cls==="late"?"SCADUTA ":cls==="today"?"OGGI ":"Entro ")+fmt(i.scadenza)+(i.ora?" "+i.ora:""):"Senza scadenza";
+ const app=i.tipo==="appuntamento";const due=i.scadenza?(app?"📅 "+(cls==="today"?"OGGI ":"")+giorno(i.scadenza):(cls==="late"?"SCADUTA ":cls==="today"?"OGGI ":"Entro ")+fmt(i.scadenza))+(i.ora?" "+i.ora:""):"Senza scadenza";
  const c=el("div",{class:"it "+cls},el("div",{},el("strong",{},i.cosa)),el("div",{class:"meta"},[i.persona||"Attività mia",i.con&&"con "+i.con,i.polo,i.contratto].filter(Boolean).join(" · ")),el("div",{class:"meta"},`${due} · segnata il ${when(i.creata)}`));
  let sure=false;const del=el("button",{onclick:()=>{if(!sure){sure=true;del.textContent="Confermi?";return}safe(()=>remove("richieste",i.id))}},"Elimina");
  c.append(el("div",{class:"row"},el("button",{onclick:()=>safe(()=>save("richieste",{...i,fatta:!i.fatta}))},i.fatta?"Riapri":"Fatta"),el("button",{onclick:()=>{$("#out").replaceChildren(form(i,"Modifica"));$("#out").scrollIntoView()}},"Modifica"),del));
  return c}
 const key=i=>(i.scadenza||"9999")+(i.ora||"99");
 function render(){
- const nav=$("#nav");nav.replaceChildren(...["Scadenze","Poli","Cronologia","Rubrica","Fatte"].map(n=>el("button",{class:n===tab?"sel":"",onclick:()=>{tab=n;render()}},n)));
+ const nav=$("#nav");nav.replaceChildren(...["Scadenze","Calendario","Poli","Cronologia","Rubrica","Fatte"].map(n=>el("button",{class:n===tab?"sel":"",onclick:()=>{tab=n;render()}},n)));
  if(!loaded)return;
  const tutte=vivi(items),pers=vivi(people);
  const q=norm($("#search").value);const match=i=>!q||norm([i.persona,i.con,i.polo,i.cosa,i.contratto].join(" ")).includes(q);
  const open=tutte.filter(i=>!i.fatta&&match(i));const v=$("#view");v.replaceChildren();
  const empty=m=>v.append(el("p",{class:"note"},m));
+ if(tab==="Calendario")return calendario(v,tutte.filter(i=>i.scadenza&&match(i)));
  if(tab==="Scadenze"){if(!open.length)return empty("Nessuna richiesta aperta.");v.append(el("h2",{},`${open.length} aperte, prima le più urgenti`),el("div",{class:"grid"},...open.sort((a,b)=>key(a).localeCompare(key(b))).map(card)))}
  else if(tab==="Poli"){v.append(el("div",{class:"grid"},...poli().map(p=>{const l=open.filter(i=>i.polo===p).sort((a,b)=>a.creata-b.creata);return el("div",{},el("h2",{},`${p} (${l.length})`),...l.map(card))})))}
  else if(tab==="Cronologia"||tab==="Fatte"){const l=tutte.filter(i=>match(i)&&(tab==="Cronologia"||i.fatta)).sort((a,b)=>b.creata-a.creata);if(!l.length)return empty("Ancora niente qui.");v.append(el("div",{class:"grid"},...l.map(card)))}

@@ -69,7 +69,8 @@ let voceIt=null;
 function scegliVoce(){const v=speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.toLowerCase().startsWith("it"));voceIt=v.find(x=>/google/i.test(x.name))||v[0]||null}
 if("speechSynthesis" in window){scegliVoce();speechSynthesis.onvoiceschanged=scegliVoce}
 function zitto(){if("speechSynthesis" in window)speechSynthesis.cancel()}
-function say(t){if(!speakOn||!("speechSynthesis" in window))return;zitto();const u=new SpeechSynthesisUtterance(t.slice(0,1500));u.lang="it-IT";if(voceIt)u.voice=voceIt;speechSynthesis.speak(u)}
+function say(t,dopo){if(!speakOn||!("speechSynthesis" in window)){if(dopo)setTimeout(dopo,300);return}zitto();const u=new SpeechSynthesisUtterance(t.slice(0,1500));u.lang="it-IT";if(voceIt)u.voice=voceIt;if(dopo){let fatto=false;const go=()=>{if(!fatto){fatto=true;setTimeout(dopo,250)}};u.onend=go;u.onerror=go}speechSynthesis.speak(u)}
+let apriMic=null,daVoce=false;
 
 // ---------- Modulo manuale ----------
 function form(d={},title="Controlla e salva"){
@@ -116,9 +117,10 @@ async function gemini(prompt){
  const key=conf(K.key);const scelto=conf(K.model);
  const lista=[...new Set([scelto,...MODELLI].filter(Boolean))];let ultimo;
  for(const m of lista){
-  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:"POST",
-   headers:{"Content-Type":"application/json","x-goog-api-key":key},
-   body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.2,responseMimeType:"application/json"}})});
+  const url=`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
+  const body=JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.2,responseMimeType:"application/json"}});
+  let r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body});
+  if(r.status===401||r.status===403)r=await fetch(url+"?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body}); // chiavi nuove "AQ." e vecchie "AIza"
   if(r.ok){const j=await r.json();const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("");
    const s=t.indexOf("{"),e=t.lastIndexOf("}");return JSON.parse(t.slice(s,e+1))}
   ultimo=r.status;if(r.status===400||r.status===401||r.status===403){const e=new Error("chiave");e.code="chiave";throw e}
@@ -143,19 +145,23 @@ Rubrica: ${JSON.stringify(vivi(people).map(p=>({nome:p.nome,polo:p.polo})))}
 Richieste aperte: ${JSON.stringify(list)}
 Conversazione recente: ${JSON.stringify(history.slice(-8))}
 Nuovo messaggio (può venire da dettatura, con errori): ${JSON.stringify(text)}
-Rispondi SOLO con JSON: {"azioni":[{"tipo":"nuova"|"completa"|"modifica","id":"","persona":"","polo":"","cosa":"","contratto":"","scadenza":"AAAA-MM-GG","ora":"HH:MM"}],"risposta":""}
+Rispondi SOLO con JSON: {"azioni":[{"tipo":"nuova"|"completa"|"modifica","id":"","persona":"","polo":"","cosa":"","contratto":"","scadenza":"AAAA-MM-GG","ora":"HH:MM"}],"risposta":"","domanda":false}
 Regole:
+- "cosa" è l'OGGETTO della richiesta: riscrivilo tu in modo chiaro e breve, come un titolo (es. "Foto matricole dei gruppi di misura", "Preventivo allaccio via Roma 12"), correggendo gli errori di dettatura; non copiare la frase intera. I dettagli utili (indirizzi, numeri, quantità) restano dentro "cosa".
+- Se l'oggetto non è chiaro (es. "vuole quella cosa"), NON creare l'azione e chiedi di cosa si tratta.
 - "nuova": per ogni cosa da annotare. Servono "cosa" e "polo" (preso dalla rubrica se la persona è nota; usa esattamente uno dei Poli/UT validi). Se il polo manca o è ambiguo NON creare l'azione: chiedilo in "risposta"; quando risponde, crea la richiesta usando la conversazione.
 - "completa": ha fatto una richiesta aperta (indica id). "modifica": cambia una richiesta (id e solo i campi da cambiare).
 - Se non è chiaro quale richiesta intende, chiedi.
 - A domande (scadenze, cosa chiede una persona o un polo, riepiloghi) rispondi usando solo le richieste aperte, senza azioni.
-- Non inventare dati. In "risposta" conferma cosa hai fatto e, se utile, ricorda urgenze collegate.`);
+- Non inventare dati. In "risposta" conferma cosa hai fatto e, se utile, ricorda urgenze collegate.
+- Quando fai una domanda (polo, persona, oggetto o richiesta da chiarire) metti "domanda":true: l'utente ti risponderà a voce. Fai una sola domanda per volta, breve. Altrimenti "domanda":false.`);
   await apply(Array.isArray(r.azioni)?r.azioni:[],undo,lines);
   const a=String(r.risposta||(lines.length?"Fatto.":"Non ho capito, me lo ripeti?"));
   history.push({utente:text},{assistente:a,registrato:lines});status("");
   const d=bubble([a,...lines].join("\n"));
   if(undo.length){const u=el("button",{onclick:async()=>{u.disabled=true;if(await safe(async()=>{while(undo.length){await undo[undo.length-1]();undo.pop()}})){u.textContent="Annullato";history.push({nota:"L'utente ha annullato l'ultima registrazione"})}else u.disabled=false}},"Annulla");d.append(u)}
-  say(a)
+  const riapri=daVoce&&apriMic&&(r.domanda===true||/\?\s*$/.test(a));
+  say(a,riapri?()=>{if(!busy&&!listening)apriMic()}:null)
  }catch(e){console.error(e);$("#text").value=text;
   if(undo.length){bubble(["Ho registrato solo in parte:",...lines].join("\n"));$("#text").value="";status("Controlla l'elenco.")}
   else{status(e.code==="chiave"?"La chiave Gemini non funziona: controllala in ⚙️. Intanto compila a mano.":e.code==="limite"?"Limite gratuito di Gemini raggiunto per ora: compila a mano.":"Non sono riuscito a segnarlo: riprova o compila a mano.");out.append(form(localParse(text)))}}
@@ -193,7 +199,7 @@ function render(){
 function impostazioni(){
  const s=$("#settings");if(!s.hidden){s.hidden=true;return}
  const inp=(k,ph,type="text")=>{const i=el("input",{type,placeholder:ph,autocomplete:"off"});i.value=conf(k);return i};
- const key=inp(K.key,"Incolla qui la chiave (inizia con AIza…)","password");
+ const key=inp(K.key,"Incolla qui la chiave (inizia con AQ. o AIza)","password");
  const mod=el("select",{},...MODELLI.map(m=>el("option",{value:m},m)));mod.value=conf(K.model)||MODELLI[0];
  const tok=inp(K.tok,"Facoltativo: codice GitHub (github_pat_… o ghp_…)","password");
  const f=el("form",{class:"box"},el("strong",{},"Impostazioni"),
@@ -219,19 +225,20 @@ function microfono(){
  let rec=null,base="",auto=false,t;
  const ui=()=>{m.classList.toggle("on",listening);m.textContent=listening?"Ascolto…":"Parla"};
  const wait=()=>{clearTimeout(t);t=setTimeout(fine,3500)};
- const fine=()=>{clearTimeout(t);if(!auto)return;auto=false;try{rec&&rec.stop()}catch(e){}listening=false;ui();if($("#text").value.trim())ask()};
+ const fine=()=>{clearTimeout(t);if(!auto)return;auto=false;try{rec&&rec.stop()}catch(e){}listening=false;ui();if($("#text").value.trim()){daVoce=true;ask()}else status("")};
  const avvia=()=>{rec=new SR();rec.lang="it-IT";rec.continuous=true;rec.interimResults=true;
   rec.onresult=ev=>{let fin="",par="";for(let i=ev.resultIndex;i<ev.results.length;i++){const r=ev.results[i];r.isFinal?fin+=r[0].transcript:par+=r[0].transcript}
    if(fin)base=(base+" "+fin).trim();$("#text").value=(base+" "+par).trim();wait()};
   rec.onerror=ev=>{if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){auto=false;listening=false;ui();status("Permesso microfono negato: attivalo dalle impostazioni del sito in Chrome.")}};
   rec.onend=()=>{if(auto){try{rec.start()}catch(e){}}else{listening=false;ui()}}; // Android chiude spesso da solo: riapro finché non c'è la pausa
   rec.start()};
- m.onclick=()=>{if(listening){fine();return}if(busy)return;zitto();base=$("#text").value.trim();auto=true;listening=true;ui();
-  try{avvia();wait()}catch(e){auto=false;listening=false;ui();status("Microfono non disponibile: usa quello della tastiera.")}};
+ apriMic=()=>{zitto();base=$("#text").value.trim();auto=true;listening=true;ui();status("Ti ascolto…");
+  try{avvia();clearTimeout(t);t=setTimeout(fine,7000)}catch(e){auto=false;listening=false;ui();status("Microfono non disponibile: usa quello della tastiera.")}};
+ m.onclick=()=>{if(listening){daVoce=false;fine();return}if(busy)return;apriMic()};
 }
 
 // ---------- Avvio ----------
-$("#search").oninput=render;$("#send").onclick=ask;$("#opt").onclick=impostazioni;
+$("#search").oninput=render;$("#send").onclick=()=>{daVoce=false;ask()};$("#opt").onclick=impostazioni;
 $("#manual").onclick=()=>$("#out").replaceChildren(form(localParse($("#text").value.trim()),"Nuova richiesta"));
 $("#voice").textContent="Voce: "+(speakOn?"accesa":"spenta");
 $("#voice").onclick=()=>{if(!("speechSynthesis" in window)){status("La risposta vocale non è disponibile qui.");return}speakOn=!speakOn;localStorage.setItem(K.voce,speakOn?"1":"0");$("#voice").textContent="Voce: "+(speakOn?"accesa":"spenta");if(!speakOn)zitto()};

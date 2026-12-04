@@ -25,6 +25,11 @@ header{display:flex;align-items:center;justify-content:center;position:relative}
 #settings .box{max-width:640px;margin:0 auto 10px}#settings small{color:var(--mut);display:block;margin-top:4px}
 #settings a{color:var(--acc)}#sync{font-size:13px;color:var(--mut);text-align:center}
 body{padding-top:env(safe-area-inset-top)}
+.col{border:2px dashed transparent;border-radius:14px;padding:2px 6px;min-height:70px;transition:background .15s}
+.col.drop{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.handle{float:right;touch-action:none;cursor:grab;font-size:24px;line-height:1;padding:2px 8px;color:var(--mut);user-select:none}
+.ghost{position:fixed;z-index:99;pointer-events:none;opacity:.9;box-shadow:0 8px 24px rgba(0,0,0,.25);margin:0}
+
 </style>
 </head>
 <body><main>

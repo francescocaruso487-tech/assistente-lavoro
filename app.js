@@ -253,4 +253,5 @@ if(!conf(K.key)){status("Primo avvio: tocca ⚙️ in alto e incolla la chiave G
 if(conf(K.tok))sincronizza();
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")sincronizza()});
 window.addEventListener("online",sincronizza);
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{}); // chiede al browser di non cancellare i dati
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});

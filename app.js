@@ -10,7 +10,12 @@ const conf = k => (localStorage.getItem(k)||"").trim();
 
 function el(t,a={},...c){const e=document.createElement(t);for(const[k,v]of Object.entries(a)){if(k.startsWith("on"))e[k]=v;else if(k==="class")e.className=v;else e.setAttribute(k,v)}e.append(...c.filter(x=>x!=null&&x!==false));return e}
 const vivi = l => l.filter(x=>!x.eliminata);
-const poli=()=>[...new Set([...BASE,...poliExtra.lista,...vivi(items).map(i=>i.polo),...vivi(people).flatMap(poliDi)].filter(Boolean))];
+const UT_DI={"UT Caserta Nord":"Polo Campania","UT Caserta Centro":"Polo Campania"}; // ogni UT sta dentro un Polo
+const poloDi=x=>UT_DI[x]||x; // per una UT restituisce il suo Polo
+const utDi=p=>Object.keys(UT_DI).filter(u=>UT_DI[u]===p);
+const poliTutti=()=>[...new Set([...BASE,...poliExtra.lista,...vivi(items).map(i=>i.polo),...vivi(people).flatMap(poliDi)].filter(Boolean))];
+const poli=()=>{const l=poliTutti();const out=[];for(const p of l.filter(x=>!UT_DI[x])){out.push(p);for(const u of l.filter(u=>UT_DI[u]===p))out.push(u)}return out}; // le UT subito dopo il loro Polo
+const soloPoli=()=>poli().filter(p=>!UT_DI[p]);
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const today=()=>iso(new Date());
 const fmt=s=>s?s.split("-").reverse().join("/"):"";
@@ -212,6 +217,7 @@ Regole:
 - "contatto": per salvare o aggiornare una persona in rubrica senza una richiesta (es. "salva Simone Rossi del Polo Napoli, numero 333...", oppure "Coscia ora è focal point di Napoli"): persona, polo, telefono, ruolo (uno di ${JSON.stringify(RUOLI)}), azienda. Se una figura Italgas cambia polo, indica il polo nuovo: le richieste già aperte restano sul polo vecchio.
 - A domande sulla rubrica (es. "chi è il focal point di Napoli?", "chi fa l'amianto in Calabria?") rispondi usando la Rubrica.
 - "Lazio Sud" è il "Polo Lazio".
+- UT dentro i Poli: ${JSON.stringify(UT_DI)}. Una UT è la parte operativa di un Polo: se la richiesta è per una UT usa la UT; se l'utente chiede del Polo (riepiloghi, domande), includi anche le sue UT.
 - "cosa" è l'OGGETTO della richiesta: riscrivilo tu in modo chiaro e breve, come un titolo (es. "Foto matricole dei gruppi di misura", "Preventivo allaccio via Roma 12"), correggendo gli errori di dettatura; non copiare la frase intera. I dettagli utili (indirizzi, numeri, quantità) restano dentro "cosa".
 - Se l'oggetto non è chiaro (es. "vuole quella cosa"), NON creare l'azione e chiedi di cosa si tratta.
 - SOCIETÀ: ogni persona appartiene a una società: Italgas (committente: responsabili, tecnici, focal point), Campania Gas (l'impresa dell'utente e i suoi colleghi), i subappaltatori, le ditte amianto e le direzioni lavori (che controllano i lavori, con CSE e CSP). Quando aggiungi un contatto indica la società in "azienda".
@@ -302,17 +308,19 @@ function render(){
  if(tab==="Calendario")return calendario(v,tutte.filter(i=>i.scadenza&&match(i)));
  if(tab==="Cantieri")return vistaCantieri(v,q,tutte);
  if(tab==="Scadenze"){if(!open.length)return empty("Nessuna richiesta aperta.");v.append(el("h2",{},`${open.length} aperte, prima le più urgenti`),el("div",{class:"grid"},...open.sort((a,b)=>key(a).localeCompare(key(b))).map(card)))}
- else if(tab==="Poli"){v.append(el("div",{class:"grid"},...poli().map(p=>{const l=open.filter(i=>i.polo===p).sort((a,b)=>a.creata-b.creata);return el("div",{},el("h2",{},`${p} (${l.length})`),...l.map(card))})))}
+ else if(tab==="Poli"){v.append(el("div",{class:"grid"},...soloPoli().map(p=>{const l=open.filter(i=>poloDi(i.polo)===p).sort((a,b)=>a.creata-b.creata);const ut=utDi(p);
+  return el("div",{},el("h2",{},`${p} (${l.length})`),...(ut.length?[...l.filter(i=>i.polo===p).map(card),...ut.flatMap(u=>{const lu=l.filter(i=>i.polo===u);return lu.length?[el("div",{class:"tit"},u),...lu.map(card)]:[]})]:l.map(card)))})))}
  else if(tab==="Cronologia"||tab==="Fatte"){const l=tutte.filter(i=>match(i)&&(tab==="Cronologia"||i.fatta)).sort((a,b)=>b.creata-a.creata);if(!l.length)return empty("Ancora niente qui.");v.append(el("div",{class:"grid"},...l.map(card)))}
  else{const l=pers.filter(p=>!q||norm([p.nome,p.ruolo,p.azienda,...poliDi(p),...(p.alias||[])].join(" ")).includes(q));
   v.append(el("div",{class:"row"},el("button",{class:"pri",onclick:()=>scheda({})},"Aggiungi contatto")),
    el("p",{class:"note"},"Tocca un nome per aprire la sua scheda. Per spostare una figura Italgas tieni premuto ⠿ e trascinala su un altro polo: le richieste già aperte restano sul vecchio polo."));
   if(!pers.length)return empty("La rubrica si riempie da sola quando salvi una richiesta, oppure aggiungi i contatti a mano.");
   const colleghi=l.filter(x=>x.ruolo===COLLEGA);const altriL=l.filter(x=>x.ruolo!==COLLEGA);
-  const colonne=[...poli(),""].filter(p=>p?(!q||altriL.some(x=>poliDi(x).includes(p))):altriL.some(x=>!poliDi(x).length));
+  const inCol=(x,p)=>poliDi(x).some(z=>poloDi(z)===p);
+  const colonne=[...soloPoli(),""].filter(p=>p?(!q||altriL.some(x=>inCol(x,p))):altriL.some(x=>!poliDi(x).length));
   const org=el("div",{class:"org"});
   for(const p of colonne){
-   const qui=altriL.filter(x=>p?poliDi(x).includes(p):!poliDi(x).length);
+   const qui=altriL.filter(x=>p?inCol(x,p):!poliDi(x).length);
    const col=el("div",{class:"col","data-polo":p},el("h3",{},p||"Polo non indicato"));
    for(const [titolo,ruoli] of SEZIONI){const g=qui.filter(x=>ruoli.includes(x.ruolo||"")).sort((a,b)=>ruoli.indexOf(a.ruolo||"")-ruoli.indexOf(b.ruolo||"")||a.nome.localeCompare(b.nome));
     col.append(el("div",{class:"sez"},el("div",{class:"tit"},titolo),...(g.length?perSocieta(g,ruoli,p,tutte):[el("div",{class:"vuoto"},"—")])))}
@@ -338,8 +346,8 @@ function perSocieta(g,ruoli,polo,tutte){
   out.push(el("div",{class:"soc",onclick:()=>ditta&&scheda(ditta)},"🏢 "+n));out.push(...persone.map(x=>riga(x,polo,tutte)))}
  return out}
 function riga(x,polo,tutte){
- const altri=poliDi(x).filter(p=>p!==polo);const aperte=tutte.filter(i=>!i.fatta&&(norm(i.persona)===norm(x.nome)||norm(i.con).includes(norm(x.nome)))).length;
- const sotto=[SIGLA[x.ruolo],(x.ruolo===COLLEGA||!ITALGAS.has(x.ruolo))?"":x.azienda,altri.length?"anche "+altri.map(a=>a.replace(/^Polo /,"")).join(", "):"",aperte?aperte+" aperte":""].filter(Boolean).join(" · ");
+ const altri=poliDi(x).filter(p=>poloDi(p)!==polo);const suUT=poliDi(x).filter(p=>UT_DI[p]&&UT_DI[p]===polo);const aperte=tutte.filter(i=>!i.fatta&&(norm(i.persona)===norm(x.nome)||norm(i.con).includes(norm(x.nome)))).length;
+ const sotto=[...suUT,SIGLA[x.ruolo],(x.ruolo===COLLEGA||!ITALGAS.has(x.ruolo))?"":x.azienda,altri.length?"anche "+altri.map(a=>a.replace(/^Polo /,"")).join(", "):"",aperte?aperte+" aperte":""].filter(Boolean).join(" · ");
  const r=el("div",{class:"pers"});
  if(ITALGAS.has(x.ruolo)){const h=el("span",{class:"handle",title:"Tieni premuto e trascina su un altro polo","aria-label":"Sposta "+x.nome},"⠿");h.onpointerdown=ev=>trascina(ev,x,r);r.append(h)}
  r.append(el("div",{class:"nm",onclick:()=>scheda(x)},el("strong",{},x.nome),sotto?el("div",{class:"meta"},sotto):""));
@@ -367,7 +375,7 @@ function trascina(ev,p,card){
   pos();requestAnimationFrame(giro)};
  const move=e=>{x=e.clientX;y=e.clientY};
  const fine=()=>{vivo=false;h.removeEventListener("pointermove",move);h.removeEventListener("pointerup",fine);h.removeEventListener("pointercancel",fine);g.remove();card.style.opacity="";
-  if(meta){meta.classList.remove("drop");const nuovo=meta.dataset.polo;if(nuovo&&!poliDi(p).includes(nuovo))sposta(p,nuovo)}};
+  if(meta){meta.classList.remove("drop");const nuovo=meta.dataset.polo;if(nuovo&&!poliDi(p).some(z=>poloDi(z)===nuovo))sposta(p,nuovo)}};
  h.addEventListener("pointermove",move);h.addEventListener("pointerup",fine);h.addEventListener("pointercancel",fine);pos();giro()}
 async function sposta(p,nuovo){
  const old={...p},da=poliDi(p).join(", ")||"nessun polo";await safe(()=>save("persone",conPoli(p,[nuovo])));

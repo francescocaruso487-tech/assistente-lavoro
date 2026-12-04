@@ -33,15 +33,15 @@ async function remove(coll,id){
 const safe=async f=>{try{await f();return true}catch(e){console.error(e);status("Salvataggio non riuscito. Riprova.");return false}};
 
 // ---------- Sincronizzazione con Gist privato ----------
-let syncTimer=null, syncing=false;
+let syncTimer=null, syncing=false, ancora=false;
 const syncMsg=m=>$("#sync").textContent=m;
 function unisci(a=[],b=[]){const m=new Map();for(const x of [...a,...b]){const o=m.get(x.id);if(!o||(x.agg||0)>(o.agg||0))m.set(x.id,x)}return[...m.values()]}
-function pianificaSync(){if(!conf(K.tok))return;clearTimeout(syncTimer);syncTimer=setTimeout(sincronizza,2000)}
+function pianificaSync(){if(!conf(K.tok))return;clearTimeout(syncTimer);syncTimer=setTimeout(sincronizza,800)}
 async function gh(path,opt={}){
  const r=await fetch("https://api.github.com"+path,{...opt,headers:{"Authorization":"Bearer "+conf(K.tok),"Accept":"application/vnd.github+json","Content-Type":"application/json"}});
  if(!r.ok){const e=new Error("GitHub "+r.status);e.status=r.status;throw e}return r.json()}
 async function sincronizza(){
- if(!conf(K.tok)||syncing||!navigator.onLine)return;syncing=true;syncMsg("Sincronizzo…");
+ if(!conf(K.tok)||!navigator.onLine)return;if(syncing){ancora=true;return}syncing=true;ancora=false;syncMsg("Sincronizzo…");
  try{
   let gid=conf(K.gist),remoto={};
   if(!gid){ // cerca un Gist già creato dall'altro dispositivo, altrimenti lo crea
@@ -61,7 +61,7 @@ async function sincronizza(){
   localStorage.setItem(K.gist,gid);localStorage.setItem(K.sync,Date.now());
   syncMsg("Sincronizzato alle "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}));
  }catch(e){console.error(e);syncMsg(e.status===401?"Sincronizzazione: GitHub dice che il codice non è valido o è scaduto (errore 401). Ricrealo e incollalo in ⚙️.":(e.status===403||e.status===404)?"Sincronizzazione: il codice GitHub non ha il permesso per i Gist (errore "+e.status+"). Ricrealo spuntando \"gist\".":"Sincronizzazione non riuscita ("+(e.status?"errore "+e.status:"rete")+"), riprovo più tardi.")}
- finally{syncing=false}
+ finally{syncing=false;if(ancora)setTimeout(sincronizza,500)}
 }
 
 // ---------- Voce in uscita ----------
@@ -263,6 +263,7 @@ caricaLocale();loaded=true;render();microfono();
 if(!conf(K.key)){status("Primo avvio: tocca ⚙️ in alto e incolla la chiave Gemini.");impostazioni()}
 if(conf(K.tok))sincronizza();
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")sincronizza()});
-window.addEventListener("online",sincronizza);
+window.addEventListener("online",sincronizza);window.addEventListener("focus",sincronizza);
+setInterval(sincronizza,2*60*1000); // sincronizzazione automatica ogni 2 minuti, anche con l'app lasciata aperta
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{}); // chiede al browser di non cancellare i dati
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});

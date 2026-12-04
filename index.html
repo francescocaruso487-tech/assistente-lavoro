@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Il mio assistente</title>
-<meta name="theme-color" content="#0b6bcb">
+<meta name="theme-color" content="#f2f2f6" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -61,7 +61,7 @@ h1{font-size:20px;margin:0 0 12px;text-align:center}
 .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
 label{display:block;font-size:13px;color:var(--mut);margin-top:8px}
 </style>
-<header><h1>Il mio assistente</h1><button id="opt" aria-label="Impostazioni">⚙️</button></header>
+<header><div><h1>Il mio assistente</h1><span id="oggi"></span></div><button id="opt" aria-label="Impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></header>
 <div id="settings" hidden></div>
 <section class="talk">
 <button id="mic" hidden>Parla</button>
@@ -88,5 +88,6 @@ h2{font-size:15px;margin:14px 0 6px}
 <div id="extra"></div>
 <p id="sync"></p>
 </main>
+<link rel="stylesheet" href="tema.css">
 <script src="app.js"></script>
 </body></html>

@@ -1,6 +1,6 @@
 // Service worker: l'app si apre anche senza rete. Alza VERSIONE a ogni aggiornamento.
-const VERSIONE = "v20";
-const FILE = ["./", "index.html", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
+const VERSIONE = "v22";
+const FILE = ["./", "index.html", "app.js", "tema.css", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(VERSIONE).then(c => c.addAll(FILE))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== VERSIONE).map(x => caches.delete(x)))).then(() => self.clients.claim()));

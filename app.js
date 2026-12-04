@@ -298,8 +298,15 @@ function card(i){
  c.append(el("div",{class:"row"},el("button",{onclick:()=>safe(()=>save("richieste",{...i,fatta:!i.fatta}))},i.fatta?"Riapri":"Fatta"),el("button",{onclick:()=>{$("#out").replaceChildren(form(i,"Modifica"));$("#out").scrollIntoView()}},"Modifica"),del));
  return c}
 const key=i=>(i.scadenza||"9999")+(i.ora||"99");
+// Icone semplici disegnate a linee per la barra in basso
+const svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICONE={Scadenze:svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),Calendario:svg('<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/>'),
+ Poli:svg('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),Cantieri:svg('<path d="M3 20h18M5 20V10l7-5 7 5v10M9 20v-5h6v5"/>'),
+ Cronologia:svg('<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/><path d="M12 8v4l2.5 2"/>'),Rubrica:svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2 .7 3.2 2.6 3.5 5.5"/>'),
+ Fatte:svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/>')};
 function render(){
- const nav=$("#nav");nav.replaceChildren(...["Scadenze","Calendario","Poli","Cantieri","Cronologia","Rubrica","Fatte"].map(n=>el("button",{class:n===tab?"sel":"",onclick:()=>{tab=n;render()}},n)));
+ const og=$("#oggi");if(og)og.textContent=new Date().toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"});
+ const nav=$("#nav");nav.replaceChildren(...["Scadenze","Calendario","Poli","Cantieri","Cronologia","Rubrica","Fatte"].map(n=>{const b=el("button",{class:n===tab?"sel":"",onclick:()=>{tab=n;render();scrollTo({top:document.querySelector("#search").offsetTop-20,behavior:"smooth"})}});b.innerHTML=ICONE[n]||"";b.append(n);return b}));
  if(!loaded)return;
  const tutte=vivi(items),pers=vivi(people);
  const q=norm($("#search").value);const match=i=>!q||norm([i.persona,i.con,i.polo,i.cosa,i.contratto].join(" ")).includes(q);

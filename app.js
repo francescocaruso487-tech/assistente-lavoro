@@ -338,7 +338,13 @@ function render(){
    if(!colleghi.length)cg.append(el("div",{class:"vuoto"},"I colleghi si aggiungono da soli quando li nomini, oppure con Aggiungi contatto."));
    for(const s of sq)cg.append(el("div",{class:"sez"},el("div",{class:"tit"},s?"Squadra "+s:(sq.length>1?"Senza squadra":"Colleghi")),...colleghi.filter(x=>(x.squadra||"")===s).sort((a,b)=>a.nome.localeCompare(b.nome)).map(x=>riga(x,"",tutte))));
    org.append(cg)}
-  v.append(org)}
+  // sul telefono: barra con i nomi dei gruppi, si tocca per andare alla colonna
+  const cols=[...org.children];const tabs=el("div",{class:"org-tabs"});
+  const bt=cols.map((c,i)=>el("button",{onclick:()=>vaiCol(org,i)},(c.querySelector("h3")||{}).textContent||""));tabs.append(...bt);
+  const segna=()=>{const i=colCorrente(org);if(i===orgIdx&&bt[i]&&bt[i].classList.contains("on"))return;orgIdx=i;bt.forEach((b,k)=>b.classList.toggle("on",k===i));const b=bt[i];if(b)tabs.scrollTo({left:b.offsetLeft-tabs.clientWidth/2+b.offsetWidth/2,behavior:"smooth"})};
+  org.addEventListener("scroll",()=>requestAnimationFrame(segna),{passive:true});
+  v.append(tabs,org);
+  const ultimo=Math.min(orgIdx,cols.length-1);if(ultimo>0&&cols[ultimo])org.scrollLeft=cols[ultimo].offsetLeft-org.offsetLeft;orgIdx=-1;segna()}
 }
 // Sezioni di ogni colonna, nell'ordine dell'organigramma
 const SEZIONI=[["Responsabile",["Responsabile Italgas"]],["Tecnici",["Tecnico Italgas"]],["Focal point",["Focal point Italgas"]],["Subappaltatore",["Subappaltatore"]],["Smaltimento amianto",["Smaltimento amianto"]],
@@ -369,16 +375,24 @@ function scheda(x){
   az.append(el("button",{type:"button",onclick:()=>{chiudi();$("#search").value=x.nome;tab="Cronologia";render()}},"Vedi richieste"),del);
   f.insertBefore(az,f.children[1])}
  ov.append(f);document.body.append(ov)}
+// Colonna visibile della rubrica (ricordata quando la pagina si ridisegna)
+let orgIdx=0;
+function colCorrente(org){const c=[...org.children];const m=org.scrollLeft+org.clientWidth/2;let best=0,d=1e9;c.forEach((x,i)=>{const dd=Math.abs(x.offsetLeft-org.offsetLeft+x.offsetWidth/2-m);if(dd<d){d=dd;best=i}});return best}
+function vaiCol(org,i){const c=org.children[i];if(c)org.scrollTo({left:c.offsetLeft-org.offsetLeft,behavior:"smooth"})}
 // Trascinamento col dito (o col mouse) da un polo all'altro
 function trascina(ev,p,card){
  ev.preventDefault();const h=ev.currentTarget;try{h.setPointerCapture(ev.pointerId)}catch(e){}
  const r=card.getBoundingClientRect();const g=card.cloneNode(true);g.classList.add("ghost");g.style.width=r.width+"px";document.body.append(g);
- let x=ev.clientX,y=ev.clientY,dx=x-r.left,dy=y-r.top,meta=null,vivo=true;card.style.opacity=".35";
+ let x=ev.clientX,y=ev.clientY,dx=x-r.left,dy=y-r.top,meta=null,vivo=true,attesa=0;card.style.opacity=".35";
  const pos=()=>{g.style.left=(x-dx)+"px";g.style.top=(y-dy)+"px";g.style.display="none";const t=document.elementFromPoint(x,y);g.style.display="";const c=t&&t.closest(".col");
   if(c!==meta){meta&&meta.classList.remove("drop");meta=c;meta&&meta.classList.add("drop")}};
  const org=card.closest(".org");
  const giro=()=>{if(!vivo)return;if(y<70)scrollBy(0,-14);else if(y>innerHeight-70)scrollBy(0,14);
-  if(org){if(x<50)org.scrollLeft-=16;else if(x>innerWidth-50)org.scrollLeft+=16} // colonne che scorrono di lato
+  if(org){const tel=innerWidth<700;
+   if(tel){ // telefono: tenendo la persona sul bordo si passa alla colonna accanto
+    const bordo=x<40?-1:x>innerWidth-40?1:0;const ora=performance.now();
+    if(!bordo)attesa=0;else if(!attesa)attesa=ora;else if(ora-attesa>800){attesa=ora;const i=colCorrente(org)+bordo;if(i>=0&&i<org.children.length)vaiCol(org,i)}}
+   else if(x<50)org.scrollLeft-=16;else if(x>innerWidth-50)org.scrollLeft+=16} // PC: colonne che scorrono di lato
   pos();requestAnimationFrame(giro)};
  const move=e=>{x=e.clientX;y=e.clientY};
  const fine=()=>{vivo=false;h.removeEventListener("pointermove",move);h.removeEventListener("pointerup",fine);h.removeEventListener("pointercancel",fine);g.remove();card.style.opacity="";

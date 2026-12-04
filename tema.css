@@ -92,3 +92,14 @@ h2{font-size:17px;font-weight:700;margin:22px 4px 10px}
 html{scroll-behavior:auto;overflow-anchor:none}
 body{padding-top:0}
 .tit{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);font-weight:600;margin:14px 6px 6px}
+/* Rubrica sul telefono: una colonna Polo/UT per schermata, scorrimento a scatto */
+.org-tabs{display:none}
+@media(max-width:699px){
+ .org{gap:12px;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;padding-left:0;padding-right:0}
+ .org::-webkit-scrollbar{display:none}
+ .org .col{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always}
+ .org-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;position:sticky;top:0;z-index:5;padding:8px 0;margin-bottom:4px;background:var(--bg)}
+ .org-tabs::-webkit-scrollbar{display:none}
+ .org-tabs button{flex:0 0 auto;border:none;border-radius:999px;padding:7px 13px;font-size:13.5px;background:var(--card);color:var(--ink);box-shadow:var(--ombra);white-space:nowrap}
+ .org-tabs button.on{background:var(--acc);color:var(--onacc);font-weight:600}
+}

@@ -6,8 +6,8 @@ body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-
 main{max-width:1100px;padding:max(18px,env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom))}
 
 /* Intestazione grande, come nelle app di sistema */
-header{justify-content:space-between;align-items:flex-end;padding:28px 4px 18px;min-height:22vh}
-header h1{font-size:34px;font-weight:700;margin:0;text-align:left;line-height:1.1}
+header{justify-content:space-between;align-items:center;padding:6px 4px 10px}
+header h1{font-size:30px;font-weight:700;margin:0;text-align:left;line-height:1.1}
 #oggi{display:block;font-size:15px;font-weight:500;color:var(--mut);margin-top:6px}
 #oggi::first-letter{text-transform:uppercase}
 #opt{position:static;width:52px;height:52px;border-radius:50%;background:var(--card);box-shadow:var(--ombra);font-size:24px;padding:0;display:flex;align-items:center;justify-content:center}
@@ -81,9 +81,14 @@ h2{font-size:17px;font-weight:700;margin:22px 4px 10px}
 
 /* Schermo largo (PC): due colonne, la parte vocale a sinistra */
 @media(min-width:1000px){
- header{min-height:0;padding-top:12px}
  nav#nav{left:50%;right:auto;bottom:16px;transform:translateX(-50%);border-radius:24px;border:1px solid var(--line);padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
 }
 
 @media(max-width:520px){nav#nav{padding-left:4px;padding-right:4px}nav#nav button{min-width:0;flex:1 1 0;padding:6px 2px;font-size:10.5px;letter-spacing:-.01em}}
 #opt svg{width:26px;height:26px;stroke:var(--ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* Il contenuto delle schede ha un'altezza minima, così cambiando scheda la pagina non salta */
+#view{min-height:calc(100vh - 220px)}
+html{scroll-behavior:auto;overflow-anchor:none}
+body{padding-top:0}
+.tit{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);font-weight:600;margin:14px 6px 6px}

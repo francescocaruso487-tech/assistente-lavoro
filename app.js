@@ -306,7 +306,7 @@ const ICONE={Scadenze:svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/
  Fatte:svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/>')};
 function render(){
  const og=$("#oggi");if(og)og.textContent=new Date().toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"});
- const nav=$("#nav");nav.replaceChildren(...["Scadenze","Calendario","Poli","Cantieri","Cronologia","Rubrica","Fatte"].map(n=>{const b=el("button",{class:n===tab?"sel":"",onclick:()=>{tab=n;render();scrollTo({top:document.querySelector("#search").offsetTop-20,behavior:"smooth"})}});b.innerHTML=ICONE[n]||"";b.append(n);return b}));
+ const nav=$("#nav");nav.replaceChildren(...["Scadenze","Calendario","Poli","Cantieri","Cronologia","Rubrica","Fatte"].map(n=>{const b=el("button",{class:n===tab?"sel":"",onclick:()=>{if(tab===n)return;const top=$("#search").getBoundingClientRect().top;tab=n;render();if(top<0)scrollTo(0,$("#search").offsetTop-12)}});b.innerHTML=ICONE[n]||"";b.append(n);return b}));
  if(!loaded)return;
  const tutte=vivi(items),pers=vivi(people);
  const q=norm($("#search").value);const match=i=>!q||norm([i.persona,i.con,i.polo,i.cosa,i.contratto].join(" ")).includes(q);

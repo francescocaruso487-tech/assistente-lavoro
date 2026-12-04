@@ -194,6 +194,7 @@ Regole:
 - "Lazio Sud" è il "Polo Lazio".
 - "cosa" è l'OGGETTO della richiesta: riscrivilo tu in modo chiaro e breve, come un titolo (es. "Foto matricole dei gruppi di misura", "Preventivo allaccio via Roma 12"), correggendo gli errori di dettatura; non copiare la frase intera. I dettagli utili (indirizzi, numeri, quantità) restano dentro "cosa".
 - Se l'oggetto non è chiaro (es. "vuole quella cosa"), NON creare l'azione e chiedi di cosa si tratta.
+- SOCIETÀ: ogni persona appartiene a una società: Italgas (committente: responsabili, tecnici, focal point), Campania Gas (l'impresa dell'utente e i suoi colleghi), i subappaltatori, le ditte amianto e le direzioni lavori (che controllano i lavori, con CSE e CSP). Quando aggiungi un contatto indica la società in "azienda".
 - COLLEGHI: l'utente lavora per l'impresa Campania Gas. I colleghi (ruolo "${COLLEGA}" in Rubrica, a volte con una squadra) non hanno un polo fisso. Se dice "lunedì vado con Antonio al Polo Napoli", è un'attività sua: "persona" VUOTA, "con" = nome completo del collega, polo/UT e data indicati. Se nomina qualcuno che non è in Rubrica in un contesto da collega ("vado con…", "la mia squadra", "un collega"), chiedi se è un collega di Campania Gas (domanda:true); se dice di sì, crea anche un "contatto" con ruolo "${COLLEGA}" (ed eventuale squadra). Non serve tenere uscite o presenze delle squadre.
 - ATTIVITÀ MIE: non tutto arriva da una telefonata. Se l'utente dice cose che deve fare lui (es. "devo fare la contabilità del Polo Campania", "devo contabilizzare il cantiere di via Roma", "devo fare la pratica per l'UT Caserta Nord"), crea una "nuova" con "persona" VUOTA e il polo/UT indicato.
 - Compili SEMPRE tu: non chiedere mai di compilare moduli. Chiedi a voce solo ciò che manca davvero (di solito il polo/UT), una cosa per volta.
@@ -245,7 +246,8 @@ function render(){
    const qui=altriL.filter(x=>p?poliDi(x).includes(p):!poliDi(x).length);
    const col=el("div",{class:"col","data-polo":p},el("h3",{},p||"Polo non indicato"));
    for(const [titolo,ruoli] of SEZIONI){const g=qui.filter(x=>ruoli.includes(x.ruolo||"")).sort((a,b)=>ruoli.indexOf(a.ruolo||"")-ruoli.indexOf(b.ruolo||"")||a.nome.localeCompare(b.nome));
-    col.append(el("div",{class:"sez"},el("div",{class:"tit"},titolo),...(g.length?g.map(x=>riga(x,p,tutte)):[el("div",{class:"vuoto"},"—")])))}
+    col.append(el("div",{class:"sez"},el("div",{class:"tit"},titolo),...(g.length?perSocieta(g,ruoli,p,tutte):[el("div",{class:"vuoto"},"—")])))}
+   if(p)col.append(el("button",{class:"piu",onclick:()=>scheda({poli:[p],polo:p})},"+ Aggiungi persona"));
    org.append(col)}
   if(!q||colleghi.length){ // gruppo a parte: i colleghi della mia impresa, divisi per squadra
    const cg=el("div",{class:"col cg"},el("h3",{},"Campania Gas"));const sq=[...new Set(colleghi.map(x=>x.squadra||""))].sort((a,b)=>(a===""?1:0)-(b===""?1:0)||a.localeCompare(b));
@@ -258,9 +260,17 @@ function render(){
 const SEZIONI=[["Responsabile",["Responsabile Italgas"]],["Tecnici",["Tecnico Italgas"]],["Focal point",["Focal point Italgas"]],["Subappaltatore",["Subappaltatore"]],["Smaltimento amianto",["Smaltimento amianto"]],
  ["Direzione lavori",["Coord. sicurezza esecuzione (CSE)","Direzione lavori","Coord. sicurezza progettazione (CSP)"]],["Altri",["Altro",""]]];
 const SIGLA={"Coord. sicurezza esecuzione (CSE)":"CSE","Coord. sicurezza progettazione (CSP)":"CSP"};
+// Dentro una sezione raggruppa le persone per società (es. Enereco → le sue persone); le figure Italgas restano in elenco semplice
+function perSocieta(g,ruoli,polo,tutte){
+ if(ruoli.some(r=>ITALGAS.has(r)))return g.map(x=>riga(x,polo,tutte));
+ const soc=x=>x.azienda||x.nome;const nomi=[...new Set(g.map(soc))].sort((a,b)=>a.localeCompare(b));const out=[];
+ for(const n of nomi){const del=g.filter(x=>soc(x)===n);const ditta=del.find(x=>senzaAccenti(x.nome)===senzaAccenti(n));const persone=del.filter(x=>x!==ditta);
+  if(!persone.length&&ditta){out.push(riga(ditta,polo,tutte));continue}
+  out.push(el("div",{class:"soc",onclick:()=>ditta&&scheda(ditta)},"🏢 "+n));out.push(...persone.map(x=>riga(x,polo,tutte)))}
+ return out}
 function riga(x,polo,tutte){
  const altri=poliDi(x).filter(p=>p!==polo);const aperte=tutte.filter(i=>!i.fatta&&(norm(i.persona)===norm(x.nome)||norm(i.con).includes(norm(x.nome)))).length;
- const sotto=[SIGLA[x.ruolo],x.ruolo===COLLEGA?"":x.ruolo==="Direzione lavori"&&senzaAccenti(x.azienda)===senzaAccenti(x.nome)?"":x.azienda,altri.length?"anche "+altri.map(a=>a.replace(/^Polo /,"")).join(", "):"",aperte?aperte+" aperte":""].filter(Boolean).join(" · ");
+ const sotto=[SIGLA[x.ruolo],(x.ruolo===COLLEGA||!ITALGAS.has(x.ruolo))?"":x.azienda,altri.length?"anche "+altri.map(a=>a.replace(/^Polo /,"")).join(", "):"",aperte?aperte+" aperte":""].filter(Boolean).join(" · ");
  const r=el("div",{class:"pers"});
  if(ITALGAS.has(x.ruolo)){const h=el("span",{class:"handle",title:"Tieni premuto e trascina su un altro polo","aria-label":"Sposta "+x.nome},"⠿");h.onpointerdown=ev=>trascina(ev,x,r);r.append(h)}
  r.append(el("div",{class:"nm",onclick:()=>scheda(x)},el("strong",{},x.nome),sotto?el("div",{class:"meta"},sotto):""));
@@ -298,10 +308,11 @@ async function sposta(p,nuovo){
 
 function formContatto(d={},chiudi){
  const nome=el("input",{type:"text"});nome.value=d.nome||"";const tel=el("input",{type:"tel"});tel.value=d.telefono||"";
- const azienda=el("input",{type:"text"});azienda.value=d.azienda||"";const squadra=el("input",{type:"text",placeholder:"Es. 1, Napoli, Antonio"});squadra.value=d.squadra||"";const alias=el("input",{type:"text",placeholder:"Es. Tecno LS, Tecnoellesse"});alias.value=(d.alias||[]).join(", ");
- const ruolo=el("select",{},el("option",{value:""},"Scegli…"),...RUOLI.map(r=>el("option",{value:r},r)));ruolo.value=d.ruolo||"";
+ const azienda=el("input",{type:"text",list:"elenco-societa",placeholder:"Es. Italgas, Enereco, Papaleo"});azienda.value=d.azienda||(ITALGAS.has(d.ruolo)?"Italgas":"");
+ const dl=el("datalist",{id:"elenco-societa"},...[...new Set(["Italgas","Campania Gas",...vivi(people).map(p=>p.azienda).filter(Boolean)])].sort().map(n=>el("option",{value:n})));const squadra=el("input",{type:"text",placeholder:"Es. 1, Napoli, Antonio"});squadra.value=d.squadra||"";const alias=el("input",{type:"text",placeholder:"Es. Tecno LS, Tecnoellesse"});alias.value=(d.alias||[]).join(", ");
+ const ruolo=el("select",{},el("option",{value:""},"Scegli…"),...RUOLI.map(r=>el("option",{value:r},r)));ruolo.value=d.ruolo||"";ruolo.onchange=()=>{if(ITALGAS.has(ruolo.value)&&!azienda.value)azienda.value="Italgas";if(ruolo.value===COLLEGA)azienda.value="Campania Gas"};
  const mie=new Set(poliDi(d));const spunte=poli().map(p=>{const c=el("input",{type:"checkbox",value:p,style:"width:auto;margin-right:6px"});c.checked=mie.has(p);return el("label",{style:"display:inline-flex;align-items:center;margin-right:12px;color:var(--ink)"},c,p)});
- const box=el("form",{class:"box"},el("strong",{},d.id?"Modifica contatto":"Nuovo contatto"),el("label",{},"Nome e cognome (o nome della ditta)",nome),el("label",{},"Ruolo",ruolo),el("label",{},"Ditta / società",azienda),
+ const box=el("form",{class:"box"},el("strong",{},d.id?"Modifica contatto":"Nuova persona"+(d.polo?" · "+d.polo:"")),el("label",{},"Nome e cognome (o nome della ditta)",nome),el("label",{},"Ruolo",ruolo),el("label",{},"Società",azienda),dl,
   el("label",{},"Polo/UT (uno per le figure Italgas; anche più di uno per subappalti, amianto e DL)"),el("div",{},...spunte),
   el("label",{},"Squadra (solo per i colleghi Campania Gas, facoltativa)",squadra),el("label",{},"Telefono (facoltativo)",tel),el("label",{},"Altri nomi con cui lo chiami (facoltativo)",alias),
   el("div",{class:"row"},el("button",{class:"pri",type:"submit"},"Salva"),el("button",{type:"button",onclick:()=>fine()},"Annulla")));
@@ -391,7 +402,8 @@ try{const m=location.hash.match(/cfg=([^&]+)/);if(m){const c=JSON.parse(decodeUR
  if(c.k)localStorage.setItem(K.key,c.k);if(c.t){if(c.t!==conf(K.tok))localStorage.removeItem(K.gist);localStorage.setItem(K.tok,c.t)}if(c.m)localStorage.setItem(K.model,c.m);
  window.history.replaceState(null,"",location.pathname+location.search)}}catch(e){}
 caricaLocale();
-for(const p of people)if(p.azienda==="Cogigas"){p.azienda="Congigas";p.agg=Date.now()} // nome corretto della ditta
+for(const p of people){if(p.azienda==="Cogigas"){p.azienda="Congigas";p.agg=Date.now()}if(p.azienda==="S.E. Servizi Ecologici srl"){p.azienda="S.E. Servizi Ecologici";p.agg=Date.now()}} // nome corretto della ditta
+for(const p of people)if(!p.eliminata&&ITALGAS.has(p.ruolo)&&!p.azienda){p.azienda="Italgas";p.agg=Date.now()} // le figure Italgas appartengono a Italgas
 // Link della rubrica: #rubrica=... carica l'organigramma senza scaricare file
 try{const m=location.hash.match(/rubrica=([^&]+)/);if(m){const lista=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
  const pers=lista.map(a=>({id:"org"+parole(a[0]).join(""),nome:a[0],ruolo:a[1]||"",azienda:a[2]||"",poli:a[3]||[],polo:(a[3]||[])[0]||"",telefono:"",alias:a[4]||[]}));

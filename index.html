@@ -25,8 +25,15 @@ header{display:flex;align-items:center;justify-content:center;position:relative}
 #settings .box{max-width:640px;margin:0 auto 10px}#settings small{color:var(--mut);display:block;margin-top:4px}
 #settings a{color:var(--acc)}#sync{font-size:13px;color:var(--mut);text-align:center}
 body{padding-top:env(safe-area-inset-top)}
+.org{display:flex;gap:10px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x proximity;align-items:flex-start}
+.org .col{flex:0 0 250px;scroll-snap-align:start;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:8px;min-height:120px;transition:background .15s}
+.org h3{margin:0 0 6px;font-size:15px;text-align:center;background:var(--acc);color:var(--onacc);border-radius:9px;padding:6px}
+.sez{margin-top:8px}.sez .tit{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);border-bottom:1px solid var(--line);padding-bottom:2px;margin-bottom:4px}
+.vuoto{color:var(--mut);font-size:13px;padding:2px 4px}
+.pers{border-radius:9px;padding:5px 6px;margin-bottom:3px;background:var(--bg)}.pers .nm{cursor:pointer}.pers strong{font-size:14px}.pers .meta{font-size:12px}
+.pers .az{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.pers .az button{padding:4px 8px;font-size:13px}
 .col{border:2px dashed transparent;border-radius:14px;padding:2px 6px;min-height:70px;transition:background .15s}
-.col.drop{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.col.drop,.org .col.drop{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}
 .handle{float:right;touch-action:none;cursor:grab;font-size:24px;line-height:1;padding:2px 8px;color:var(--mut);user-select:none}
 .ghost{position:fixed;z-index:99;pointer-events:none;opacity:.9;box-shadow:0 8px 24px rgba(0,0,0,.25);margin:0}
 

@@ -1,6 +1,6 @@
 // Il mio assistente: versione autonoma (Gemini + voce di Chrome + dati nel telefono, sincronizzazione facoltativa con un Gist privato).
 const $ = s => document.querySelector(s);
-const BASE = ["Polo Campania","Polo Napoli","Polo Roma Nord","Polo Roma Sud","Polo Lazio","Polo Calabria","UT Caserta Nord","UT Caserta Centro","UT Napoli"];
+const BASE = ["Polo Campania","Polo Napoli","Polo Lazio","Polo Roma Sud","Polo Roma Nord","Polo Calabria","UT Caserta Nord","UT Caserta Centro","UT Napoli"];
 const MODELLI = ["gemini-3.5-flash-lite","gemini-3.6-flash","gemini-3.8-flash","gemini-3.1-flash-lite","gemini-flash-latest"];
 const K = {dati:"ass_dati", key:"ass_gemini_key", model:"ass_model", voce:"ass_voce", tok:"ass_gh_token", gist:"ass_gist_id", sync:"ass_last_sync"};
 const GIST_FILE = "assistente-dati.json";
@@ -229,25 +229,33 @@ function render(){
  else if(tab==="Cronologia"||tab==="Fatte"){const l=tutte.filter(i=>match(i)&&(tab==="Cronologia"||i.fatta)).sort((a,b)=>b.creata-a.creata);if(!l.length)return empty("Ancora niente qui.");v.append(el("div",{class:"grid"},...l.map(card)))}
  else{const l=pers.filter(p=>!q||norm([p.nome,p.ruolo,p.azienda,...poliDi(p),...(p.alias||[])].join(" ")).includes(q));
   v.append(el("div",{class:"row"},el("button",{class:"pri",onclick:()=>{$("#out").replaceChildren(formContatto());$("#out").scrollIntoView()}},"Aggiungi contatto")),
-   el("p",{class:"note"},"Per spostare un tecnico, responsabile o focal point Italgas tieni premuto ⠿ e trascinalo sul nuovo polo. Le richieste già aperte restano sul vecchio polo."));
+   el("p",{class:"note"},"Tocca un nome per chiamarlo o modificarlo. Per spostare una figura Italgas tieni premuto ⠿ e trascinala su un altro polo: le richieste già aperte restano sul vecchio polo."));
   if(!pers.length)return empty("La rubrica si riempie da sola quando salvi una richiesta, oppure aggiungi i contatti a mano.");
-  const ir=r=>{const i=RUOLI.indexOf(r);return i<0?99:i};const ord=(a,b)=>ir(a.ruolo)-ir(b.ruolo)||a.nome.localeCompare(b.nome);
-  const gruppi=[...poli(),""].filter(p=>!q||l.some(x=>p?poliDi(x).includes(p):!poliDi(x).length));
-  v.append(el("div",{class:"grid"},...gruppi.map(p=>{
-   const qui=l.filter(x=>p?poliDi(x).includes(p):!poliDi(x).length).sort(ord);
-   return el("div",{class:"col","data-polo":p},el("h2",{},p||"Polo non indicato"),...(qui.length?qui.map(x=>schedaContatto(x,p,tutte)):[el("p",{class:"note"},"Trascina qui")]))})))}
+  const colonne=[...poli(),""].filter(p=>p?(!q||l.some(x=>poliDi(x).includes(p))):l.some(x=>!poliDi(x).length));
+  const org=el("div",{class:"org"});
+  for(const p of colonne){
+   const qui=l.filter(x=>p?poliDi(x).includes(p):!poliDi(x).length);
+   const col=el("div",{class:"col","data-polo":p},el("h3",{},p||"Polo non indicato"));
+   for(const [titolo,ruoli] of SEZIONI){const g=qui.filter(x=>ruoli.includes(x.ruolo||"")).sort((a,b)=>ruoli.indexOf(a.ruolo||"")-ruoli.indexOf(b.ruolo||"")||a.nome.localeCompare(b.nome));
+    col.append(el("div",{class:"sez"},el("div",{class:"tit"},titolo),...(g.length?g.map(x=>riga(x,p,tutte)):[el("div",{class:"vuoto"},"—")])))}
+   org.append(col)}
+  v.append(org)}
 }
-function schedaContatto(x,polo,tutte){
- let sure=false;const del=el("button",{onclick:()=>{if(!sure){sure=true;del.textContent="Confermi?";return}safe(()=>remove("persone",x.id))}},"Togli");
- const btn=[el("button",{onclick:()=>{$("#search").value=x.nome;tab="Cronologia";render()}},"Richieste"),el("button",{onclick:()=>{$("#out").replaceChildren(formContatto(x));$("#out").scrollIntoView()}},"Modifica")];
- if(x.telefono)btn.unshift(el("button",{onclick:()=>location.href="tel:"+x.telefono.replace(/[^\d+]/g,"")},"Chiama"));
+// Sezioni di ogni colonna, nell'ordine dell'organigramma
+const SEZIONI=[["Responsabile",["Responsabile Italgas"]],["Tecnici",["Tecnico Italgas"]],["Focal point",["Focal point Italgas"]],["Subappaltatore",["Subappaltatore"]],["Smaltimento amianto",["Smaltimento amianto"]],
+ ["Direzione lavori",["Coord. sicurezza esecuzione (CSE)","Direzione lavori","Coord. sicurezza progettazione (CSP)"]],["Altri",["Altro",""]]];
+const SIGLA={"Coord. sicurezza esecuzione (CSE)":"CSE","Coord. sicurezza progettazione (CSP)":"CSP"};
+function riga(x,polo,tutte){
  const altri=poliDi(x).filter(p=>p!==polo);const aperte=tutte.filter(i=>!i.fatta&&norm(i.persona)===norm(x.nome)).length;
- const c=el("div",{class:"it"});
- if(ITALGAS.has(x.ruolo)){const h=el("span",{class:"handle",title:"Tieni premuto e trascina su un altro polo","aria-label":"Sposta "+x.nome},"⠿");h.onpointerdown=ev=>trascina(ev,x,c);c.append(h)}
- c.append(...[el("strong",{},x.nome),el("div",{class:"meta"},[x.ruolo,x.azienda].filter(Boolean).join(" · ")||"Ruolo non indicato"),
-  altri.length?el("div",{class:"meta"},"Anche su: "+altri.join(", ")):null,
-  (x.telefono||aperte)?el("div",{class:"meta"},[x.telefono,aperte?aperte+" richieste aperte":""].filter(Boolean).join(" · ")):null,el("div",{class:"row"},...btn,del)].filter(Boolean));
- return c}
+ const sotto=[SIGLA[x.ruolo],x.ruolo==="Direzione lavori"&&senzaAccenti(x.azienda)===senzaAccenti(x.nome)?"":x.azienda,altri.length?"anche "+altri.map(a=>a.replace(/^Polo /,"")).join(", "):"",aperte?aperte+" aperte":""].filter(Boolean).join(" · ");
+ const r=el("div",{class:"pers"});
+ if(ITALGAS.has(x.ruolo)){const h=el("span",{class:"handle",title:"Tieni premuto e trascina su un altro polo","aria-label":"Sposta "+x.nome},"⠿");h.onpointerdown=ev=>trascina(ev,x,r);r.append(h)}
+ const az=el("div",{class:"az",hidden:""});
+ r.append(el("div",{class:"nm",onclick:()=>{az.hidden=!az.hidden}},el("strong",{},x.nome),sotto?el("div",{class:"meta"},sotto):""),az);
+ let sure=false;const del=el("button",{onclick:()=>{if(!sure){sure=true;del.textContent="Confermi?";return}safe(()=>remove("persone",x.id))}},"Togli");
+ if(x.telefono)az.append(el("button",{onclick:()=>location.href="tel:"+x.telefono.replace(/[^\d+]/g,"")},"Chiama "+x.telefono));
+ az.append(el("button",{onclick:()=>{$("#search").value=x.nome;tab="Cronologia";render()}},"Richieste"),el("button",{onclick:()=>{$("#out").replaceChildren(formContatto(x));$("#out").scrollIntoView()}},"Modifica"),del);
+ return r}
 // Trascinamento col dito (o col mouse) da un polo all'altro
 function trascina(ev,p,card){
  ev.preventDefault();const h=ev.currentTarget;try{h.setPointerCapture(ev.pointerId)}catch(e){}
@@ -255,7 +263,10 @@ function trascina(ev,p,card){
  let x=ev.clientX,y=ev.clientY,dx=x-r.left,dy=y-r.top,meta=null,vivo=true;card.style.opacity=".35";
  const pos=()=>{g.style.left=(x-dx)+"px";g.style.top=(y-dy)+"px";g.style.display="none";const t=document.elementFromPoint(x,y);g.style.display="";const c=t&&t.closest(".col");
   if(c!==meta){meta&&meta.classList.remove("drop");meta=c;meta&&meta.classList.add("drop")}};
- const giro=()=>{if(!vivo)return;if(y<70)scrollBy(0,-14);else if(y>innerHeight-70)scrollBy(0,14);pos();requestAnimationFrame(giro)};
+ const org=card.closest(".org");
+ const giro=()=>{if(!vivo)return;if(y<70)scrollBy(0,-14);else if(y>innerHeight-70)scrollBy(0,14);
+  if(org){if(x<50)org.scrollLeft-=16;else if(x>innerWidth-50)org.scrollLeft+=16} // colonne che scorrono di lato
+  pos();requestAnimationFrame(giro)};
  const move=e=>{x=e.clientX;y=e.clientY};
  const fine=()=>{vivo=false;h.removeEventListener("pointermove",move);h.removeEventListener("pointerup",fine);h.removeEventListener("pointercancel",fine);g.remove();card.style.opacity="";
   if(meta){meta.classList.remove("drop");const nuovo=meta.dataset.polo;if(nuovo&&!poliDi(p).includes(nuovo))sposta(p,nuovo)}};

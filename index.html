@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Il mio assistente</title>
+<meta name="theme-color" content="#0b6bcb">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#16202c;--mut:#5d6b7c;--line:#dde3ea;--acc:#0b6bcb;--onacc:#fff;--bad:#b3261e;--warn:#8a5a00;--ok:#1b7a45}
+@media(prefers-color-scheme:dark){:root{--bg:#0e131a;--card:#171f29;--ink:#e8eef5;--mut:#9aa8b8;--line:#2a3542;--acc:#4da3ff;--onacc:#06121f;--bad:#ff8a80;--warn:#f2c26b;--ok:#6fd39a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:16px 14px 60px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--onacc);font-weight:600}
+input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+header{display:flex;align-items:center;justify-content:center;position:relative}header h1{margin:0 0 12px}
+#opt{position:absolute;right:0;top:-4px;padding:6px 10px;font-size:20px;border:none;background:none}
+#settings .box{max-width:640px;margin:0 auto 10px}#settings small{color:var(--mut);display:block;margin-top:4px}
+#settings a{color:var(--acc)}#sync{font-size:13px;color:var(--mut);text-align:center}
+body{padding-top:env(safe-area-inset-top)}
+</style>
+</head>
+<body><main>
+<style>
+h1{font-size:20px;margin:0 0 12px;text-align:center}
+#mic{display:block;margin:6px auto 10px;width:128px;height:128px;border-radius:50%;font-size:17px;font-weight:700;background:var(--acc);color:var(--onacc);border:8px solid color-mix(in srgb,var(--acc) 30%,var(--bg))}
+#mic.on{background:var(--bad);animation:p 1.2s infinite}@keyframes p{50%{transform:scale(1.06)}}
+.talk{max-width:640px;margin:auto}.row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.row>*{flex:1}
+.note{color:var(--mut);font-size:14px;text-align:center;margin:6px 0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
+label{display:block;font-size:13px;color:var(--mut);margin-top:8px}
+</style>
+<header><h1>Il mio assistente</h1><button id="opt" aria-label="Impostazioni">⚙️</button></header>
+<div id="settings" hidden></div>
+<section class="talk">
+<button id="mic" hidden>Parla</button>
+<textarea id="text" rows="3" placeholder="Es. Mi ha chiamato Simona Russo, Polo Campania: vuole le foto delle matricole dei gruppi entro stasera"></textarea>
+<p class="note" id="hint">Scrivi, oppure usa il microfono della tastiera.</p>
+<div class="row"><button class="pri" id="send">Invia</button><button id="manual">Scrivi a mano</button><button id="voice">Voce: accesa</button></div>
+<div id="status" class="note" role="status"></div>
+<style>#chat>div{border-radius:14px;padding:10px 12px;margin-top:8px;max-width:88%;width:fit-content;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);background:var(--card)}#chat>.me{margin-left:auto;background:var(--acc);color:var(--onacc)}#chat button{display:block;margin-top:6px;padding:5px 10px;font-size:14px;color:var(--ink)}</style>
+<div id="chat" aria-live="polite"></div>
+<div id="out"></div>
+</section>
+<style>
+nav{display:flex;gap:6px;margin:22px 0 10px;overflow-x:auto}nav button{flex:1;white-space:nowrap}nav button.sel{background:var(--ink);color:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;align-items:start}
+h2{font-size:15px;margin:14px 0 6px}
+.it{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;overflow-wrap:anywhere}
+.it.late{border-left-color:var(--bad)}.it.today{border-left-color:var(--warn)}.it.done{opacity:.6;border-left-color:var(--ok)}
+.meta{font-size:13px;color:var(--mut)}.it .row button{padding:5px 8px;font-size:14px}
+</style>
+<nav id="nav"></nav>
+<input id="search" placeholder="Cerca persona, cantiere, richiesta…" aria-label="Cerca">
+<div id="view"><p class="note">Carico i tuoi dati…</p></div>
+<div class="row"><button id="addpolo">Aggiungi polo / UT</button><button id="csv">Scarica per Excel</button></div>
+<div id="extra"></div>
+<p id="sync"></p>
+</main>
+<script src="app.js"></script>
+</body></html>

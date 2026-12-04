@@ -106,7 +106,8 @@ function form(d={},title="Controlla e salva"){
  const field=(k,l,type="text")=>{f[k]=el("input",{type});f[k].value=d[k]||"";box.append(el("label",{},l,f[k]))};
  field("persona","Chi me l'ha chiesto");
  f.polo=el("select",{},el("option",{value:""},"Scegli…"),...poli().map(p=>el("option",{value:p},p)));f.polo.value=d.polo||"";box.append(el("label",{},"Polo/UT",f.polo));
- field("cosa","Cosa mi ha chiesto");field("contratto","Contratto o cantiere (facoltativo)");field("scadenza","Scadenza","date");field("ora","Ora (facoltativa)","time");
+ field("cosa","Cosa mi ha chiesto");field("contratto","Contratto o cantiere (facoltativo)");f.tipo=el("select",{},el("option",{value:"scadenza"},"Scadenza (entro il…)"),el("option",{value:"appuntamento"},"Appuntamento (il giorno…)"));f.tipo.value=d.tipo||"scadenza";box.append(el("label",{},"Tipo",f.tipo));
+ field("scadenza","Data","date");field("ora","Ora (facoltativa)","time");
  const known=()=>{const p=trovaPersona(f.persona.value);if(p){f.persona.value=p.nome;if(!f.polo.value&&poliDi(p).length===1)f.polo.value=poliDi(p)[0]}};
  f.persona.onchange=known;known();
  box.append(el("div",{class:"row"},el("button",{class:"pri",type:"submit"},"Salva"),el("button",{type:"button",onclick:()=>box.remove()},"Annulla")));

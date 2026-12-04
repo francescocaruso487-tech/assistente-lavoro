@@ -198,19 +198,20 @@ function render(){
 // ---------- Impostazioni ----------
 function impostazioni(){
  const s=$("#settings");if(!s.hidden){s.hidden=true;return}
- const inp=(k,ph,type="text")=>{const i=el("input",{type,placeholder:ph,autocomplete:"off"});i.value=conf(k);return i};
- const key=inp(K.key,"Incolla qui la chiave (inizia con AQ. o AIza)","password");
+ const inp=(k,ph)=>{const i=el("input",{type:"text",placeholder:ph,autocomplete:"off",autocapitalize:"off",spellcheck:"false","data-lpignore":"true",name:"x"+Math.random().toString(36).slice(2),style:"-webkit-text-security:disc"});i.value=conf(k);i.dataset.orig=i.value;return i};
+ const key=inp(K.key,"Incolla qui la chiave (inizia con AQ. o AIza)");
  const mod=el("select",{},...MODELLI.map(m=>el("option",{value:m},m)));mod.value=conf(K.model)||MODELLI[0];
- const tok=inp(K.tok,"Facoltativo: codice GitHub (github_pat_… o ghp_…)","password");
- const f=el("form",{class:"box"},el("strong",{},"Impostazioni"),
+ const tok=inp(K.tok,"Facoltativo: codice GitHub (ghp_…)");
+ const f=el("form",{class:"box",autocomplete:"off"},el("strong",{},"Impostazioni"),
   el("label",{},"Chiave Gemini (Google AI Studio)",key),el("small",{},"La prendi gratis su ",el("a",{href:"https://aistudio.google.com/apikey",target:"_blank",rel:"noopener"},"aistudio.google.com/apikey"),". Resta solo su questo dispositivo."),
   el("label",{},"Modello",mod),el("small",{},"Se uno non risponde o finisce il limite, provo da solo il successivo."),
   el("label",{},"Sincronizzazione telefono/PC",tok),el("small",{},"Con un codice GitHub che può solo gestire i Gist, i dati restano uguali su tutti i dispositivi. Usa lo stesso codice su telefono e PC."),
   el("div",{class:"row"},el("button",{class:"pri",type:"submit"},"Salva"),el("button",{type:"button",onclick:()=>s.hidden=true},"Chiudi")),
   el("div",{class:"row"},el("button",{type:"button",onclick:esportaBackup},"Salva copia dei dati"),el("button",{type:"button",onclick:importaBackup},"Ripristina copia")));
  f.onsubmit=e=>{e.preventDefault();
-  localStorage.setItem(K.key,key.value.trim());localStorage.setItem(K.model,mod.value);
-  const vecchio=conf(K.tok);localStorage.setItem(K.tok,tok.value.replace(/\s+/g,""));if(vecchio!==tok.value.trim())localStorage.removeItem(K.gist);
+  // salvo solo i campi che hai davvero cambiato, così un riempimento automatico del browser non sovrascrive nulla
+  if(key.value!==key.dataset.orig)localStorage.setItem(K.key,key.value.trim());localStorage.setItem(K.model,mod.value);
+  if(tok.value!==tok.dataset.orig){const nuovo=tok.value.replace(/\s+/g,"");if(nuovo!==conf(K.tok)){localStorage.setItem(K.tok,nuovo);localStorage.removeItem(K.gist)}}
   const tk=conf(K.tok);if(tk.startsWith("ghp_")&&tk.length!==40){status("Il codice GitHub sembra incompleto ("+tk.length+" caratteri invece di 40): ricopialo col tasto Copia di GitHub.");return}
   s.hidden=true;status("Impostazioni salvate.");if(conf(K.tok))sincronizza();else syncMsg("")};
  s.replaceChildren(f);s.hidden=false}

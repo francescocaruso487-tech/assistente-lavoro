@@ -1,6 +1,6 @@
 // Il mio assistente: versione autonoma (Gemini + voce di Chrome + dati nel telefono, sincronizzazione facoltativa con un Gist privato).
 const $ = s => document.querySelector(s);
-const BASE = ["Polo Campania","Polo Napoli","Polo Lazio","Polo Roma Sud","Polo Roma Nord","Polo Calabria","UT Caserta Nord","UT Caserta Centro","UT Napoli"];
+const BASE = ["Polo Campania","Polo Napoli","Polo Lazio","Polo Roma Sud","Polo Roma Nord","Polo Calabria","UT Caserta Nord","UT Caserta Centro"];
 const MODELLI = ["gemini-3.6-flash","gemini-3.8-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite","gemini-flash-latest"];
 const K = {dati:"ass_dati", key:"ass_gemini_key", model:"ass_model", voce:"ass_voce", tok:"ass_gh_token", gist:"ass_gist_id", sync:"ass_last_sync"};
 const GIST_FILE = "assistente-dati.json";

@@ -18,6 +18,27 @@ const when=t=>new Date(t).toLocaleString("it-IT",{day:"2-digit",month:"2-digit",
 const norm=s=>String(s||"").toLowerCase().trim();
 const status=m=>$("#status").textContent=m;
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+// ---------- Riconoscimento persone ----------
+const senzaAccenti=s=>norm(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z' ]/g," ");
+const parole=s=>senzaAccenti(s).split(/\s+/).filter(w=>w.length>1);
+function dist(a,b){if(Math.abs(a.length-b.length)>1)return 9;const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let prev=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));prev=t}}return d[b.length]}
+const simile=(a,b)=>a===b||(a.length>=4&&b.length>=4&&dist(a,b)<=1); // tollera un errore di dettatura (Rosi/Rossi)
+// Restituisce le persone della rubrica che corrispondono a un nome detto anche a metà (solo nome, solo cognome, ordine invertito)
+function candidati(nome){
+ const w=parole(nome);if(!w.length)return[];const pers=vivi(people);
+ const esatti=pers.filter(p=>senzaAccenti(p.nome).trim()===w.join(" "));if(esatti.length)return esatti;
+ const precisi=pers.filter(p=>{const pw=parole(p.nome);return w.every(x=>pw.includes(x))});if(precisi.length)return precisi; // prima le parole identiche (Simone ≠ Simona)
+ return pers.filter(p=>{const pw=parole(p.nome);return w.every(x=>pw.some(y=>simile(x,y)))})}
+function trovaPersona(nome){const c=candidati(nome);return c.length===1?c[0]:null}
+// Cerca dentro una frase libera le persone citate (per il modulo manuale)
+function personaInFrase(t){const w=parole(t);const pers=vivi(people);
+ const piene=pers.filter(p=>{const pw=parole(p.nome);return pw.length&&pw.every(y=>w.some(x=>simile(x,y)))});if(piene.length===1)return piene[0];
+ const parz=pers.filter(p=>parole(p.nome).some(y=>w.some(x=>simile(x,y))));return parz.length===1?parz[0]:null}
+async function assicuraPersona(nome,polo,telefono,undo){ // una persona = una sola scheda in rubrica
+ const p=trovaPersona(nome);
+ if(p){if((telefono&&telefono!==p.telefono)||(!p.polo&&polo)){const old={...p};await save("persone",{...p,telefono:telefono||p.telefono,polo:p.polo||polo});undo&&undo.push(()=>save("persone",old))}return p}
+ if(candidati(nome).length>1)return null;
+ const n={id:newId(),nome:nome.trim(),polo:polo||"",telefono:telefono||""};await save("persone",n);undo&&undo.push(()=>remove("persone",n.id));return n}
 
 // ---------- Dati (localStorage) ----------
 function caricaLocale(){
@@ -79,19 +100,19 @@ function form(d={},title="Controlla e salva"){
  field("persona","Chi me l'ha chiesto");
  f.polo=el("select",{},el("option",{value:""},"Scegli…"),...poli().map(p=>el("option",{value:p},p)));f.polo.value=d.polo||"";box.append(el("label",{},"Polo / UT",f.polo));
  field("cosa","Cosa mi ha chiesto");field("contratto","Contratto o cantiere (facoltativo)");field("scadenza","Scadenza","date");field("ora","Ora (facoltativa)","time");
- const known=()=>{const p=vivi(people).find(p=>norm(p.nome)===norm(f.persona.value));if(p&&!f.polo.value)f.polo.value=p.polo};
+ const known=()=>{const p=trovaPersona(f.persona.value);if(p){f.persona.value=p.nome;if(!f.polo.value)f.polo.value=p.polo}};
  f.persona.onchange=known;known();
  box.append(el("div",{class:"row"},el("button",{class:"pri",type:"submit"},"Salva"),el("button",{type:"button",onclick:()=>box.remove()},"Annulla")));
  box.onsubmit=async ev=>{ev.preventDefault();
   const o={id:d.id||newId(),creata:d.creata||Date.now(),fatta:d.fatta||false};for(const k in f)o[k]=f[k].value.trim();
   if(!o.cosa||!o.polo){status("Servono almeno il polo e la richiesta.");return}
   const ok=await safe(async()=>{await save("richieste",o);
-   if(o.persona&&!vivi(people).some(p=>norm(p.nome)===norm(o.persona)&&p.polo===o.polo))await save("persone",{id:newId(),nome:o.persona,polo:o.polo,telefono:""})});
+   if(o.persona)await assicuraPersona(o.persona,o.polo)});
   if(ok){box.remove();$("#text").value="";status("Segnato in "+o.polo+".");say("Fatto. Segnato in "+o.polo)}};
  return box}
 
 function localParse(t){
- const n=norm(t);const p=vivi(people).find(p=>n.includes(norm(p.nome)));
+ const n=norm(t);const p=personaInFrase(t);
  const polo=[...poli()].sort((a,b)=>b.length-a.length).find(x=>n.includes(norm(x)))||(p&&p.polo)||"";
  const d=new Date();let s="";if(/dopodomani/.test(n)){d.setDate(d.getDate()+2);s=iso(d)}else if(/domani/.test(n)){d.setDate(d.getDate()+1);s=iso(d)}else if(/stasera|oggi|stamattina/.test(n))s=iso(d);
  return{persona:p?p.nome:"",polo,cosa:t,scadenza:s}}
@@ -101,10 +122,16 @@ const FIELDS=["persona","polo","cosa","contratto","scadenza","ora"];
 function clean(x){const d={};for(const k of FIELDS)if(x[k]!=null&&x[k]!=="")d[k]=String(x[k]).trim();if(d.polo&&!poli().includes(d.polo))delete d.polo;if(d.scadenza&&!/^\d{4}-\d\d-\d\d$/.test(d.scadenza))delete d.scadenza;return d}
 async function apply(actions,undo,lines){
  for(const x of actions){
-  if(x.tipo==="nuova"){const d=clean(x);if(!d.cosa||!d.polo)continue;
+  if(x.tipo==="contatto"){const nome=String(x.persona||"").trim();if(!nome)continue;const polo=poli().includes(x.polo)?x.polo:"";
+   const prima=trovaPersona(nome);const p=await assicuraPersona(nome,polo,String(x.telefono||"").trim(),undo);
+   if(p&&prima&&polo&&p.polo!==polo){const old={...p};await save("persone",{...p,polo});undo.push(()=>save("persone",old))}
+   if(p)lines.push(`Rubrica: ${p.nome} · ${polo||p.polo||"polo da indicare"}${x.telefono?" · "+x.telefono:""}`);continue}
+  if(x.tipo==="nuova"){const d=clean(x);
+   if(d.persona){const p=trovaPersona(d.persona);if(p){d.persona=p.nome;if(!d.polo&&p.polo)d.polo=p.polo}}
+   if(!d.cosa||!d.polo)continue;
    const o={persona:"",contratto:"",scadenza:"",ora:"",...d,id:newId(),creata:Date.now(),fatta:false};
    await save("richieste",o);undo.push(()=>remove("richieste",o.id));
-   if(o.persona&&!vivi(people).some(p=>norm(p.nome)===norm(o.persona)&&p.polo===o.polo)){const p={id:newId(),nome:o.persona,polo:o.polo,telefono:""};await save("persone",p);undo.push(()=>remove("persone",p.id))}
+   if(o.persona)await assicuraPersona(o.persona,o.polo,"",undo);
    lines.push(`Segnato: ${o.cosa} · ${[o.persona,o.polo,o.scadenza&&"entro "+fmt(o.scadenza),o.ora].filter(Boolean).join(" · ")}`)}
   else{const old=vivi(items).find(i=>i.id===x.id);if(!old)continue;
    const o=x.tipo==="completa"?{...old,fatta:true}:x.tipo==="modifica"?{...old,...clean(x)}:null;if(!o||!o.cosa||!o.polo)continue;
@@ -141,12 +168,15 @@ async function ask(){
   const r=await gemini(`Sei l'assistente personale di un impiegato tecnico che riceve molte telefonate. Parli in italiano, dai del tu, sei cordiale, sveglio e breve (1-3 frasi, adatte a essere lette ad alta voce). Registri tu le richieste, senza chiedere conferma.
 Adesso è ${new Date().toLocaleString("it-IT",{weekday:"long",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"})} (oggi=${today()}).
 Poli/UT validi: ${JSON.stringify(poli())}
-Rubrica: ${JSON.stringify(vivi(people).map(p=>({nome:p.nome,polo:p.polo})))}
+Rubrica (persone già note): ${JSON.stringify(vivi(people).map(p=>({nome:p.nome,polo:p.polo})))}
 Richieste aperte: ${JSON.stringify(list)}
 Conversazione recente: ${JSON.stringify(history.slice(-8))}
 Nuovo messaggio (può venire da dettatura, con errori): ${JSON.stringify(text)}
-Rispondi SOLO con JSON: {"azioni":[{"tipo":"nuova"|"completa"|"modifica","id":"","persona":"","polo":"","cosa":"","contratto":"","scadenza":"AAAA-MM-GG","ora":"HH:MM"}],"risposta":"","domanda":false}
+Rispondi SOLO con JSON: {"azioni":[{"tipo":"nuova"|"completa"|"modifica"|"contatto","id":"","persona":"","polo":"","cosa":"","contratto":"","scadenza":"AAAA-MM-GG","ora":"HH:MM","telefono":""}],"risposta":"","domanda":false}
 Regole:
+- PERSONE: una persona della Rubrica è sempre la stessa persona. Riconoscila anche se l'utente dice solo il nome ("Simone"), solo il cognome ("Rossi"), nome e cognome invertiti o storpiati dalla dettatura ("Simone Rosi"). In "persona" scrivi SEMPRE il nome completo esattamente come in Rubrica e usa il suo polo, senza chiederlo. Se più persone della Rubrica possono corrispondere (es. due "Simone"), chiedi quale intende (domanda:true). Se nella conversazione recente si parlava già di una persona, "lui/lei" o il solo nome si riferiscono a quella.
+- Se la persona non è in Rubrica, è nuova: scrivi nome e cognome come detti (iniziali maiuscole).
+- "contatto": per salvare o aggiornare una persona in rubrica senza una richiesta (es. "salva Simone Rossi del Polo Napoli, numero 333..."): persona, polo, telefono.
 - "cosa" è l'OGGETTO della richiesta: riscrivilo tu in modo chiaro e breve, come un titolo (es. "Foto matricole dei gruppi di misura", "Preventivo allaccio via Roma 12"), correggendo gli errori di dettatura; non copiare la frase intera. I dettagli utili (indirizzi, numeri, quantità) restano dentro "cosa".
 - Se l'oggetto non è chiaro (es. "vuole quella cosa"), NON creare l'azione e chiedi di cosa si tratta.
 - "nuova": per ogni cosa da annotare. Servono "cosa" e "polo" (preso dalla rubrica se la persona è nota; usa esattamente uno dei Poli/UT validi). Se il polo manca o è ambiguo NON creare l'azione: chiedilo in "risposta"; quando risponde, crea la richiesta usando la conversazione.
@@ -186,14 +216,29 @@ function render(){
  if(tab==="Scadenze"){if(!open.length)return empty("Nessuna richiesta aperta.");v.append(el("h2",{},`${open.length} aperte, prima le più urgenti`),el("div",{class:"grid"},...open.sort((a,b)=>key(a).localeCompare(key(b))).map(card)))}
  else if(tab==="Poli"){v.append(el("div",{class:"grid"},...poli().map(p=>{const l=open.filter(i=>i.polo===p).sort((a,b)=>a.creata-b.creata);return el("div",{},el("h2",{},`${p} (${l.length})`),...l.map(card))})))}
  else if(tab==="Cronologia"||tab==="Fatte"){const l=tutte.filter(i=>match(i)&&(tab==="Cronologia"||i.fatta)).sort((a,b)=>b.creata-a.creata);if(!l.length)return empty("Ancora niente qui.");v.append(el("div",{class:"grid"},...l.map(card)))}
- else{const l=pers.filter(p=>!q||norm(p.nome+" "+p.polo).includes(q));if(!l.length)return empty("La rubrica si riempie da sola quando salvi una richiesta.");
-  v.append(el("div",{class:"grid"},...poli().filter(p=>l.some(x=>x.polo===p)).map(p=>el("div",{},el("h2",{},p),...l.filter(x=>x.polo===p).sort((a,b)=>a.nome.localeCompare(b.nome)).map(x=>{
+ else{const l=pers.filter(p=>!q||norm(p.nome+" "+p.polo).includes(q));
+  v.append(el("div",{class:"row"},el("button",{class:"pri",onclick:()=>{$("#out").replaceChildren(formContatto());$("#out").scrollIntoView()}},"Aggiungi contatto")));
+  if(!l.length)return empty("La rubrica si riempie da sola quando salvi una richiesta, oppure aggiungi i contatti a mano.");
+  const gruppi=[...poli(),""];
+  v.append(el("div",{class:"grid"},...gruppi.filter(p=>l.some(x=>(x.polo||"")===p)).map(p=>el("div",{},el("h2",{},p||"Polo non indicato"),...l.filter(x=>(x.polo||"")===p).sort((a,b)=>a.nome.localeCompare(b.nome)).map(x=>{
    const tel=el("input",{type:"tel",placeholder:"Telefono","aria-label":"Telefono di "+x.nome});tel.value=x.telefono||"";tel.onchange=()=>safe(()=>save("persone",{...x,telefono:tel.value}));
    let sure=false;const del=el("button",{onclick:()=>{if(!sure){sure=true;del.textContent="Confermi?";return}safe(()=>remove("persone",x.id))}},"Togli");
-   const btn=[el("button",{onclick:()=>{$("#search").value=x.nome;tab="Cronologia";render()}},"Vedi richieste")];
+   const btn=[el("button",{onclick:()=>{$("#search").value=x.nome;tab="Cronologia";render()}},"Vedi richieste"),el("button",{onclick:()=>{$("#out").replaceChildren(formContatto(x));$("#out").scrollIntoView()}},"Modifica")];
    if(x.telefono)btn.unshift(el("button",{onclick:()=>location.href="tel:"+x.telefono.replace(/[^\d+]/g,"")},"Chiama"));
    return el("div",{class:"it"},el("strong",{},x.nome),el("div",{class:"meta"},`${tutte.filter(i=>!i.fatta&&norm(i.persona)===norm(x.nome)).length} richieste aperte`),tel,el("div",{class:"row"},...btn,del))})))))}
 }
+
+function formContatto(d={}){
+ const nome=el("input",{type:"text"});nome.value=d.nome||"";const tel=el("input",{type:"tel"});tel.value=d.telefono||"";
+ const polo=el("select",{},el("option",{value:""},"Scegli…"),...poli().map(p=>el("option",{value:p},p)));polo.value=d.polo||"";
+ const box=el("form",{class:"box"},el("strong",{},d.id?"Modifica contatto":"Nuovo contatto"),el("label",{},"Nome e cognome",nome),el("label",{},"Polo / UT",polo),el("label",{},"Telefono (facoltativo)",tel),
+  el("div",{class:"row"},el("button",{class:"pri",type:"submit"},"Salva"),el("button",{type:"button",onclick:()=>box.remove()},"Annulla")));
+ box.onsubmit=async e=>{e.preventDefault();const n=nome.value.trim();if(!n){status("Scrivi almeno il nome.");return}
+  const doppio=vivi(people).find(p=>p.id!==d.id&&senzaAccenti(p.nome).trim()===parole(n).join(" "));if(doppio){status(n+" è già in rubrica: usa Modifica su quella scheda.");return}
+  await safe(async()=>{await save("persone",{id:d.id||newId(),nome:n,polo:polo.value,telefono:tel.value.trim()});
+   if(d.id&&d.nome&&d.nome!==n)for(const i of vivi(items).filter(i=>i.persona===d.nome))await save("richieste",{...i,persona:n})}); // rinomina anche nelle richieste
+  box.remove();status("Contatto salvato.")};
+ return box}
 
 // ---------- Impostazioni ----------
 function impostazioni(){

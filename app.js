@@ -213,7 +213,7 @@ function localParse(t){
 
 // La conversazione sparisce da sola dopo un po' (resta di più se c'è il pulsante Annulla)
 let pulisciT=null;function pulisciChat(ms){clearTimeout(pulisciT);pulisciT=setTimeout(()=>{if(busy||listening)return pulisciChat(4000);$("#chat").replaceChildren();status("")},ms)}
-function bubble(t,me){clearTimeout(pulisciT);const d=el("div",{class:me?"me":""},t);const c=$("#chat");c.append(d);while(c.children.length>8)c.firstChild.remove();const a1=$("#amb1");if(a1)a1.scrollTop=a1.scrollHeight;return d}
+function bubble(t,me){clearTimeout(pulisciT);const d=el("div",{class:me?"me":""},t);const c=$("#chat");c.append(d);while(c.children.length>8)c.firstChild.remove();const cv=$("#conv");if(cv)requestAnimationFrame(()=>cv.scrollTo({top:cv.scrollHeight,behavior:"smooth"}));return d}
 const FIELDS=["persona","con","polo","cosa","contratto","scadenza","ora","tipo","perche","chi","avanzamento"];
 const ESECUTORI=["","Romolo","Assistente"]; // a chi Francesco (sempre responsabile) affida la cosa: lui stesso (vuoto), Romolo, l'assistente dell'app
 function clean(x){const d={};for(const k of FIELDS)if(x[k]!=null&&x[k]!=="")d[k]=String(x[k]).trim();delete d.chi;if(x.chi!=null&&String(x.chi).trim()){const c=norm(x.chi).trim();d.chi=/romol/.test(c)?"Romolo":/assist|^tu$|^te$/.test(c)?"Assistente":/^(io|me|francesco|nessuno|mia|mio)$/.test(c)?"-":undefined;if(d.chi===undefined)delete d.chi}if(d.polo==="Polo Lazio")d.polo="Polo Lazio Sud";if(d.polo&&!poli().includes(d.polo))delete d.polo;if(d.scadenza&&!/^\d{4}-\d\d-\d\d$/.test(d.scadenza))delete d.scadenza;delete d.tipo;const td=x.tipo_data||(["scadenza","appuntamento"].includes(x.tipo)?x.tipo:"");if(td)d.tipo=td==="appuntamento"?"appuntamento":"scadenza";return d}
@@ -468,7 +468,7 @@ function card(i){
   i.storia&&i.storia.length?el("div",{class:"meta perche"},i.storia.slice(-2).map(x=>when(x.q)+": "+x.cosa+(x.perche?" — perché "+x.perche:"")).join(" · ")):null);
  if(!i.fatta)c.prepend(selettoreChi(i));
  let sure=false;const del=el("button",{onclick:()=>{if(!sure){sure=true;del.textContent="Confermi?";return}safe(()=>remove("richieste",i.id))}},"Elimina");
- c.append(el("div",{class:"row"},el("button",{onclick:()=>safe(()=>save("richieste",{...i,fatta:!i.fatta}))},i.fatta?"Riapri":"Fatta"),el("button",{onclick:()=>{$("#out").replaceChildren(form(i,"Modifica"));vaiAmbiente(1);setTimeout(()=>$("#out").scrollIntoView({block:"nearest"}),350)}},"Modifica"),del));
+ c.append(el("div",{class:"row"},el("button",{onclick:()=>safe(()=>save("richieste",{...i,fatta:!i.fatta}))},i.fatta?"Riapri":"Fatta"),el("button",{onclick:()=>{$("#out").replaceChildren(form(i,"Modifica"));vaiAmbiente(1);setTimeout(()=>{const cv=$("#conv");cv.scrollTo({top:$("#out").offsetTop-cv.offsetTop-8,behavior:"smooth"})},350)}},"Modifica"),del));
  return c}
 function cardNota(n){const chi=[...(n.legati||[]),n.ditta,n.contratto,n.polo].filter(Boolean).join(" · ");
  const c=el("div",{class:"it nota"},el("div",{},el("strong",{},(n.foto&&n.foto.length?"📷 ":n.diario?"📔 ":"📝 ")+n.testo)),

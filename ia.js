@@ -43,7 +43,9 @@ async function modelliOR(forza) {
  const paga = [];
  for (const [fam, re] of FAM) dati.filter(m => re.test(m.id) && !/:free$|:extended$|:thinking$|guard|embed|image|audio|realtime|search/i.test(m.id) && prezzo(m) > 0 && testo(m))
   .sort((a, b) => (b.created || 0) - (a.created || 0)).slice(0, 3).forEach(m => paga.push({id: m.id, fam, nome: (m.name || m.id).replace(/^[^:]+:\s*/, ""), pin: prezzo(m), pout: +((m.pricing || {}).completion || 0) * 1e6}));
- const o = {t: Date.now(), auto, tutti, paga}; iaPut("ass_or_modelli", o); return o;
+ // modelli gratuiti che sanno leggere le foto (per le foto dei fogli quando Google non risponde)
+ const visione = dati.filter(m => /:free$/.test(m.id) && testo(m) && ((m.architecture || {}).input_modalities || []).includes("image")).sort((a, b) => pt(a.id) - pt(b.id) || (b.context_length || 0) - (a.context_length || 0)).map(m => m.id).slice(0, 4);
+ const o = {t: Date.now(), auto, tutti, paga, visione}; iaPut("ass_or_modelli", o); return o;
 }
 async function modelliDi(f) {
  if (f.id === "openrouter") { const el = await modelliOR().catch(() => ({auto: OR_RISERVA})); const sc = localStorage.getItem(IA_K.omod) || ""; return sc ? [sc, ...el.auto.filter(x => x !== sc)] : el.auto; }
@@ -73,19 +75,20 @@ function conTempo(url, opz, ms) {
  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
  return fetch(url, {...opz, signal: c.signal}).catch(e => { const x = new Error(e.name === "AbortError" ? "troppo lenta" : "rete"); x.stato = e.name === "AbortError" ? 408 : 0; throw x; }).finally(() => clearTimeout(t));
 }
-async function chiamaOAI(f, k, modello, prompt, maxTok) {
+async function chiamaOAI(f, k, modello, prompt, maxTok, foto) {
  const h = {"Content-Type": "application/json", Authorization: "Bearer " + k};
  if (f.id === "openrouter") { h["HTTP-Referer"] = location.origin + location.pathname; h["X-Title"] = "Il mio assistente"; }
- const r = await conTempo(f.url + "/chat/completions", {method: "POST", headers: h, body: JSON.stringify({model: modello, messages: [{role: "user", content: prompt}], temperature: 0.2, max_tokens: maxTok || 4096})}, 60000);
+ const r = await conTempo(f.url + "/chat/completions", {method: "POST", headers: h, body: JSON.stringify({model: modello, messages: [{role: "user", content: foto && foto.length ? [{type: "text", text: prompt}, ...foto.map(u => ({type: "image_url", image_url: {url: u}}))] : prompt}], temperature: 0.2, max_tokens: maxTok || 4096})}, 60000);
  const d = await r.json().catch(() => ({}));
  contaUso(f.nome, modello, r.status, (d.usage || {}).total_tokens);
  const err = d.error || (((d.choices || [])[0] || {}).error) || (!r.ok && d.message ? {message: d.message} : null);
  if (!r.ok || err) { const em = err && (err.message || err); const e = new Error(typeof em === "string" ? em : "errore " + r.status); e.stato = r.ok ? +((err || {}).code) || 500 : r.status; throw e; }
  return ((((d.choices || [])[0] || {}).message || {}).content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
 }
-async function chiamaGoogle(k, modello, prompt) {
+async function chiamaGoogle(k, modello, prompt, foto) {
  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modello}:generateContent`;
- const body = JSON.stringify({contents: [{role: "user", parts: [{text: prompt}]}], generationConfig: {temperature: 0.2, responseMimeType: "application/json"}});
+ const parti = [...(foto || []).map(u => ({inline_data: {mime_type: u.slice(5, u.indexOf(";")), data: u.slice(u.indexOf(",") + 1)}})), {text: prompt}];
+ const body = JSON.stringify({contents: [{role: "user", parts: parti}], generationConfig: {temperature: 0.2, responseMimeType: "application/json"}});
  let r = await conTempo(url, {method: "POST", headers: {"Content-Type": "application/json", "x-goog-api-key": k}, body}, 60000);
  if (r.status === 401 || r.status === 403) r = await conTempo(url + "?key=" + encodeURIComponent(k), {method: "POST", headers: {"Content-Type": "application/json"}, body}, 60000); // chiavi nuove "AQ." e vecchie "AIza"
  const d = await r.json().catch(() => ({}));
@@ -104,12 +107,12 @@ async function chiediIA(prompt, opz = {}) {
  let n = 0, ultimo = null; const errori = [];
  const giro = async (f, max) => {
   const k = chiave(f);
-  const lista = (await modelliDi(f)).filter(m => !(salta[f.id + ":" + m] > Date.now()));
+  const lista = (opz.foto && f.id === "openrouter" ? ((await modelliOR().catch(() => ({}))).visione || []) : await modelliDi(f)).filter(m => !(salta[f.id + ":" + m] > Date.now()));
   for (const m of lista) {
    if (n >= max) return null; n++;
    if (opz.passo) opz.passo(`${f.nome} (${m.replace(/:free$/, "")})…`);
    try {
-    const t = f.id === "google" ? await chiamaGoogle(k, m, prompt) : await chiamaOAI(f, k, m, prompt, opz.maxTok);
+    const t = f.id === "google" ? await chiamaGoogle(k, m, prompt, opz.foto) : await chiamaOAI(f, k, m, prompt, opz.maxTok, opz.foto);
     return {json: leggiJSON(t), fornitore: f.nome, modello: m === OR_AUTO ? "scelta di OpenRouter" : m.replace(/:free$/, "")};
    } catch (e) {
     ultimo = e; e.modello = m.replace(/:free$/, ""); errori.push(e.stato); const s = e.stato, msg = e.message || "";
@@ -127,8 +130,13 @@ async function chiediIA(prompt, opz = {}) {
   }
   return null;
  };
+ if (opz.foto && opz.foto.length) { // le foto le legge prima Google (è la più brava), poi i modelli gratuiti di OpenRouter che vedono le immagini
+  if (chiave(google) && !(salta.google > ora)) { const r = await giro(google, 3); if (r) return r; }
+  const orf = libere.find(f => f.id === "openrouter"); if (orf) { n = 0; const r = await giro(orf, 3); if (r) return r; }
+ } else {
  for (const f of libere) { const r = await giro(f, TENTATIVI); if (r) return r; if (n >= TENTATIVI) break; }
  if (chiave(google) && !(salta.google > ora) && (!opz.solo || opz.solo === "google")) { n = 0; const r = await giro(google, 3); if (r) return r; }
+ }
  const e = new Error("nessuna IA ha risposto"); e.dettaglio = ultimo ? (ultimo.modello ? ultimo.modello + ": " : "") + (ultimo.stato ? "errore " + ultimo.stato + " " : "") + String(ultimo.message || "").slice(0, 140) : "";
  e.code = errori.length && errori.every(s => s === 0) ? "browser" : !haIA() ? "nochiave" : errori.length && errori.every(s => s === 401 || s === 403) ? "chiave" : errori.length && errori.every(s => s === 429 || s === 402) ? "limite" : !errori.length ? "limite" : "rete";
  throw e;

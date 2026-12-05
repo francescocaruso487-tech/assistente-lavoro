@@ -179,3 +179,13 @@ main#amb::-webkit-scrollbar{display:none}
 .it.chi-romolo .chip.chi{background:#fff1e0;color:#b45309}
 @media(prefers-color-scheme:dark){.it.chi-romolo .chip.chi{background:#3a2610;color:#f5b25a}}
 .meta.avz{color:var(--ink);font-weight:500}
+/* 📷 foto */
+.miniature{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.miniature img{width:72px;height:72px;object-fit:cover;border-radius:12px;cursor:pointer;box-shadow:var(--ombra)}
+#anteprime{margin:0 0 8px}
+#anteprime .ant{position:relative}
+#anteprime .ant button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;padding:0;font-size:12px;background:var(--ink);color:var(--bg);border:none}
+#chat .me .miniature img{width:56px;height:56px}
+.modal.foto{align-items:center;justify-content:center;padding:10px;background:rgba(0,0,0,.85)}
+.modal.foto img{max-width:100%;max-height:92vh;border-radius:12px}
+details.trasc summary{font-size:13px;color:var(--acc);cursor:pointer;margin-top:4px}

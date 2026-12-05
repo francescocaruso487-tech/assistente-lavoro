@@ -200,3 +200,8 @@ main#amb{overflow-y:hidden;scroll-snap-type:none}
 .pallini{display:flex;gap:5px;align-items:center}
 .pallini i{width:6px;height:6px;border-radius:50%;background:var(--line)}
 .pallini i.on{background:var(--acc);width:16px;border-radius:3px}
+/* Selettore "Chi la fa": Io / Romolo / Assistente */
+.seg{display:flex;align-items:center;gap:4px;margin-top:8px;background:var(--bg);border-radius:12px;padding:3px}
+.seg-tit{font-size:11px;color:var(--mut);padding:0 6px;white-space:nowrap}
+.seg button{flex:1;min-height:36px;padding:4px 2px;font-size:12px;font-weight:600;background:transparent;box-shadow:none;border:none;border-radius:9px;color:var(--mut)}
+.seg button.on{background:var(--card);color:var(--acc);box-shadow:var(--ombra)}

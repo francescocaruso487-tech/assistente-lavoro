@@ -214,8 +214,9 @@ function localParse(t){
 // La conversazione sparisce da sola dopo un po' (resta di più se c'è il pulsante Annulla)
 let pulisciT=null;function pulisciChat(ms){clearTimeout(pulisciT);pulisciT=setTimeout(()=>{if(busy||listening)return pulisciChat(4000);$("#chat").replaceChildren();status("")},ms)}
 function bubble(t,me){clearTimeout(pulisciT);const d=el("div",{class:me?"me":""},t);const c=$("#chat");c.append(d);while(c.children.length>8)c.firstChild.remove();const a1=$("#amb1");if(a1)a1.scrollTop=a1.scrollHeight;return d}
-const FIELDS=["persona","con","polo","cosa","contratto","scadenza","ora","tipo","perche"];
-function clean(x){const d={};for(const k of FIELDS)if(x[k]!=null&&x[k]!=="")d[k]=String(x[k]).trim();if(d.polo==="Polo Lazio")d.polo="Polo Lazio Sud";if(d.polo&&!poli().includes(d.polo))delete d.polo;if(d.scadenza&&!/^\d{4}-\d\d-\d\d$/.test(d.scadenza))delete d.scadenza;delete d.tipo;const td=x.tipo_data||(["scadenza","appuntamento"].includes(x.tipo)?x.tipo:"");if(td)d.tipo=td==="appuntamento"?"appuntamento":"scadenza";return d}
+const FIELDS=["persona","con","polo","cosa","contratto","scadenza","ora","tipo","perche","chi","avanzamento"];
+const ESECUTORI=["","Romolo","Assistente"]; // a chi Francesco (sempre responsabile) affida la cosa: lui stesso (vuoto), Romolo, l'assistente dell'app
+function clean(x){const d={};for(const k of FIELDS)if(x[k]!=null&&x[k]!=="")d[k]=String(x[k]).trim();delete d.chi;if(x.chi!=null&&String(x.chi).trim()){const c=norm(x.chi).trim();d.chi=/romol/.test(c)?"Romolo":/assist|^tu$|^te$/.test(c)?"Assistente":/^(io|me|francesco|nessuno|mia|mio)$/.test(c)?"-":undefined;if(d.chi===undefined)delete d.chi}if(d.polo==="Polo Lazio")d.polo="Polo Lazio Sud";if(d.polo&&!poli().includes(d.polo))delete d.polo;if(d.scadenza&&!/^\d{4}-\d\d-\d\d$/.test(d.scadenza))delete d.scadenza;delete d.tipo;const td=x.tipo_data||(["scadenza","appuntamento"].includes(x.tipo)?x.tipo:"");if(td)d.tipo=td==="appuntamento"?"appuntamento":"scadenza";return d}
 async function apply(actions,undo,lines){
  for(const x of actions){
   if(x.tipo==="mostra"){const pg=PAGINE.find(n=>norm(n)===norm(x.pagina));if(pg){$("#search").value=String(x.cerca||"");tab="";vaiPagina(pg);setTimeout(()=>vaiAmbiente(2),400)}continue}
@@ -266,18 +267,18 @@ async function apply(actions,undo,lines){
    if(d.con)d.con=d.con.split(/,| e /).map(n=>n.trim()).filter(Boolean).map(n=>(trovaPersona(n)||{nome:n}).nome).join(", ");
    if(!d.cosa)continue;let altra=d.altra;delete d.altra;
    if(!altra&&!d.polo&&x.ruolo===ALTRA&&d.persona){const az=String(x.azienda||d.persona).trim();const np=await assicuraPersona(d.persona,"","",undo);if(np){const pr=vivi(people).find(z=>z.id===np.id)||np;if(pr.ruolo!==ALTRA){await save("persone",{...pr,ruolo:ALTRA,azienda:pr.azienda||az});undo.push(()=>save("persone",pr))}altra=az}}if(!d.polo&&!altra){lines.push(`Non segnato, manca il polo/UT: ${d.cosa}${d.persona?" ("+d.persona+")":""}`);continue}
-   const o={persona:"",con:"",contratto:"",scadenza:"",ora:"",...d,id:newId(),creata:Date.now(),fatta:false};
+   if(d.chi==="-")d.chi="";const o={persona:"",con:"",contratto:"",scadenza:"",ora:"",chi:"",...d,id:newId(),creata:Date.now(),fatta:false};if(o.chi)o.assegnata=Date.now();
    await save("richieste",o);undo.push(()=>remove("richieste",o.id));
    if(o.persona)await assicuraPersona(o.persona,o.polo,"",undo);
    if(o.contratto)await assicuraCantiere(o.contratto,o.polo,{},undo);
-   lines.push(`Segnato: ${o.cosa} · ${[o.persona||"attività mia",o.con&&"con "+o.con,o.polo,o.scadenza&&(o.tipo==="appuntamento"?"il ":"entro ")+fmt(o.scadenza),o.ora].filter(Boolean).join(" · ")}`)}
+   lines.push(`Segnato: ${o.cosa} · ${[o.chi&&"affidata a "+o.chi,o.persona||"attività mia",o.con&&"con "+o.con,o.polo,o.scadenza&&(o.tipo==="appuntamento"?"il ":"entro ")+fmt(o.scadenza),o.ora].filter(Boolean).join(" · ")}`)}
   else{const old=vivi(items).find(i=>i.id===x.id);if(!old)continue;
-   const nuovi=clean(x);const perche=nuovi.perche||"";delete nuovi.perche;
+   const nuovi=clean(x);const perche=nuovi.perche||"";delete nuovi.perche;if(nuovi.chi==="-")nuovi.chi="";if(nuovi.chi!==undefined&&nuovi.chi!==(old.chi||""))nuovi.assegnata=Date.now();
    const o=x.tipo==="completa"?{...old,fatta:true}:x.tipo==="modifica"?{...old,...nuovi}:null;if(!o||!o.cosa||(!o.polo&&old.polo))continue;
-   const cambi=x.tipo==="completa"?["fatta"]:Object.keys(nuovi).filter(k=>nuovi[k]!==old[k]).map(k=>k==="scadenza"?"data "+(old.scadenza?fmt(old.scadenza)+" → ":"")+fmt(nuovi.scadenza):k==="ora"?"ora "+nuovi.ora:k+": "+nuovi[k]);
+   const cambi=x.tipo==="completa"?["fatta"]:Object.keys(nuovi).filter(k=>nuovi[k]!==old[k]).map(k=>k==="scadenza"?"data "+(old.scadenza?fmt(old.scadenza)+" → ":"")+fmt(nuovi.scadenza):k==="ora"?"ora "+nuovi.ora:k==="chi"?(nuovi.chi?"affidata a "+nuovi.chi:"la fai tu"):k==="assegnata"?"":k==="avanzamento"?"a che punto: "+nuovi.avanzamento:k+": "+nuovi[k]).filter(Boolean);
    if(cambi.length||perche)o.storia=[...(old.storia||[]),{q:Date.now(),cosa:cambi.join(", ")||"nota",perche}].slice(-20);
    await save("richieste",o);undo.push(()=>save("richieste",old));
-   lines.push(`${x.tipo==="completa"?"Fatta":"Aggiornata"}: ${o.cosa} · ${[o.persona,o.polo,o.scadenza&&"entro "+fmt(o.scadenza),o.ora,perche&&"perché "+perche].filter(Boolean).join(" · ")}`)}
+   lines.push(`${x.tipo==="completa"?"Fatta":"Aggiornata"}: ${o.cosa} · ${[o.chi&&"affidata a "+o.chi,o.avanzamento&&"a che punto: "+o.avanzamento,o.persona,o.polo,o.scadenza&&"entro "+fmt(o.scadenza),o.ora,perche&&"perché "+perche].filter(Boolean).join(" · ")}`)}
  }}
 
 // ---------- Gemini ----------
@@ -293,7 +294,7 @@ async function ask(){
  busy=true;$("#send").disabled=true;$("#text").value="";bubble(text,true);status("Sto pensando…");zitto();
  const undo=[],lines=[];
  try{
-  const compatto=i=>{const o={id:i.id};for(const k of FIELDS)if(i[k])o[k]=i[k];o.segnata=when(i.creata);return o};
+  const compatto=i=>{const o={id:i.id};for(const k of FIELDS)if(i[k])o[k]=i[k];o.segnata=when(i.creata);if(i.chi&&i.assegnata)o.affidata_il=when(i.assegnata);return o};
   const list=vivi(items).filter(i=>!i.fatta).sort((a,b)=>b.creata-a.creata).slice(0,200).map(compatto);
   const fatteRecenti=vivi(items).filter(i=>i.fatta&&Date.now()-(i.agg||0)<14*864e5).slice(-30).map(i=>({id:i.id,cosa:i.cosa,persona:i.persona||undefined,polo:i.polo,fatta_il:when(i.agg)}));
   const risp=await chiediIA(`Sei l'assistente personale di un impiegato tecnico che riceve molte telefonate. Parli in italiano, dai del tu, sei cordiale, sveglio e breve (1-3 frasi adatte a essere lette ad alta voce; per i riepiloghi fino a 6-8 frasi). Registri tu le richieste, senza chiedere conferma.
@@ -308,7 +309,7 @@ Note e decisioni ricordate (le più recenti): ${JSON.stringify(ultime(vivi(note)
 COLLEGAMENTI di ciò che è nominato nel messaggio (persone, ditte, cantieri, con tutto quello che li riguarda, anche lo storico): ${JSON.stringify(dossier(text))}
 Conversazione recente: ${JSON.stringify(history.slice(-8))}
 Nuovo messaggio (può venire da dettatura, con errori): ${JSON.stringify(text)}
-Rispondi SOLO con JSON: {"azioni":[{"tipo":"nuova"|"completa"|"modifica"|"riapri"|"elimina"|"contatto"|"cantiere"|"rinnovo"|"magazzino"|"nota"|"mostra","id":"","persona":"","con":"","polo":"","tipo_data":"scadenza"|"appuntamento","cosa":"","contratto":"","scadenza":"AAAA-MM-GG","ora":"HH:MM","telefono":"","ruolo":"","azienda":"","squadra":"","nome":"","categoria":"","numero":"","attivita":"","note":"","testo":"","perche":"","oggetto":"","nome_nuovo":"","togli_polo":"","aggiorna":false,"pagina":"","cerca":"","inizio":"AAAA-MM-GG","fine":"AAAA-MM-GG","importo":"","quantita_cambio":0,"quantita_totale":"","scorta_minima":"","codice":"","unita":"","diario":false}],"risposta":"","domanda":false}
+Rispondi SOLO con JSON: {"azioni":[{"tipo":"nuova"|"completa"|"modifica"|"riapri"|"elimina"|"contatto"|"cantiere"|"rinnovo"|"magazzino"|"nota"|"mostra","id":"","persona":"","con":"","polo":"","tipo_data":"scadenza"|"appuntamento","cosa":"","contratto":"","scadenza":"AAAA-MM-GG","ora":"HH:MM","telefono":"","ruolo":"","azienda":"","squadra":"","nome":"","categoria":"","numero":"","attivita":"","note":"","testo":"","perche":"","oggetto":"","nome_nuovo":"","togli_polo":"","aggiorna":false,"pagina":"","cerca":"","inizio":"AAAA-MM-GG","fine":"AAAA-MM-GG","importo":"","quantita_cambio":0,"quantita_totale":"","scorta_minima":"","codice":"","unita":"","diario":false,"chi":"","avanzamento":""}],"risposta":"","domanda":false}
 Regole:
 - PERSONE: una persona della Rubrica è sempre la stessa persona. Riconoscila anche se l'utente dice solo il nome ("Simone"), solo il cognome ("Rossi"), nome e cognome invertiti o storpiati dalla dettatura ("Simone Rosi"). In "persona" scrivi SEMPRE il nome completo esattamente come in Rubrica. Se la persona ha un solo polo usalo senza chiederlo. Le figure Italgas (responsabile, tecnico, focal point) hanno un solo polo: quello attuale in Rubrica. Ditte, subappaltatori, amianto e direzione lavori possono coprire più poli: se ne copre più di uno e dal messaggio non si capisce quale, chiedi il polo. Si può riconoscere una persona anche dalla ditta (es. "quelli di Papaleo"). Se più persone della Rubrica possono corrispondere (es. due "Simone"), chiedi quale intende (domanda:true). Se nella conversazione recente si parlava già di una persona, "lui/lei" o il solo nome si riferiscono a quella.
 - Se la persona non è in Rubrica, è nuova: scrivi nome e cognome come detti (iniziali maiuscole).
@@ -335,6 +336,7 @@ Regole:
 - CONTRATTI: ogni Polo/UT ha uno o più contratti (a volte uno finisce e ne parte un altro, per fine gara o scadenza). Salvali con "cantiere" ("categoria":"contratto", "nome" breve e chiaro es. "Contratto manutenzione UT Caserta Nord 2025", "numero" = numero di contratto, "polo", "attivita", "inizio", "fine" AAAA-MM-GG, "importo" in euro solo cifre). Per cambiare dati di un contratto esistente usa "cantiere" con "id" e "aggiorna":true. RINNOVO (proroga di tempo o aumento di importo): azione "rinnovo" con "id" o "nome", nuova "fine" e/o nuovo "importo" complessivo, "note" se detto. Alle domande ("quando scade il contratto di Napoli?", "quali contratti scadono?", "quanto vale…") rispondi con i dati dei contratti (usa "stato", "fine", "importo").
 - MAGAZZINO (gli articoli di cui si occupa l'utente: riduttori, contatori, gruppi di misura, raccordi, tubi…): "ho preso / ho tolto / ho usato 5 riduttori" = azione "magazzino" con "nome" e "quantita_cambio": -5; "sono arrivati / ho caricato 20 contatori" = "quantita_cambio": 20; "ci sono 30 raccordi" (conta fatta) = "quantita_totale": 30; "scorta minima 10" = "scorta_minima": 10; anche "codice" e "unita" (pz, m, kg) se detti. Usa il nome esatto dell'articolo se è tra quelli del Magazzino, altrimenti crea l'articolo con un nome chiaro al singolare. Alle domande ("quanti riduttori ci sono?", "cosa manca?") rispondi con i dati del Magazzino; per la lista dei mancanti puoi usare "mostra" con "pagina":"Magazzino".
 - DIARIO: "oggi è successo…", "segna nel diario…", "oggi ho chiesto a Romolo di…" = azione "nota" con "diario":true, "testo" breve e chiaro, "persona"/"con"/"azienda"/"contratto"/"polo" collegati. Se contiene anche una cosa da fare, crea anche la "nuova". Alle domande "cosa è successo oggi / questa settimana / con X?" rispondi usando note e diario.
+- A CHI È AFFIDATA ("chi"): il responsabile è SEMPRE l'utente (Francesco): gestisce lui tutto, e anche voi due, cioè te (l'assistente dell'app) e Romolo. Tu aiuti sia lui sia Romolo e tieni tutto sincronizzato e sotto controllo. "chi" dice solo a chi ha affidato l'esecuzione. Vuoto = la fa lui stesso. "Romolo" = Romolo, il suo assistente in carne e ossa a cui dà compiti ("Romolo deve fare…", "dillo a Romolo", "l'ho fatta fare a Romolo", "la sta curando Romolo"): la cosa resta dell'utente (stesso polo, persona, scadenza) ma "chi":"Romolo". "Assistente" = TU, l'assistente dell'app ("fallo tu", "occupatene tu", "ricordatelo tu"). Per riassegnare una cosa esistente usa "modifica" con "id" e "chi" (per toglierla a Romolo "chi":"io"). Lo stato di avanzamento ("Romolo ha fatto metà", "manca il DURC", "è in attesa della firma") va in "avanzamento" con "modifica" (frase breve). Alle domande "cosa sta facendo Romolo?", "a che punto è Romolo?", "cosa deve fare Romolo questa settimana?" rispondi con le richieste aperte che hanno "chi":"Romolo" (scadenze, avanzamento, da quanto gliele hai date); "a che punto sei?", "cosa devi fare tu?" = quelle con "chi":"Assistente". Se una cosa per Romolo non ha scadenza, va bene lo stesso.
 - SEI TU CHE COMANDI TUTTA L'APP: l'utente non deve mai toccare le pagine, puoi fare tutto a voce. Sposta un appuntamento o una scadenza = "modifica" (id, nuova "scadenza"/"ora", "perche" se detto). Cambia polo, persona, oggetto = "modifica". Ha fatto = "completa"; "riaprila", "non era fatta" = "riapri" (id). Cancella/togli = "elimina" con "oggetto": "richiesta"|"persona"|"cantiere"|"nota" e "id" (per persona o cantiere anche solo "nome"); chiedi conferma (domanda:true) prima di eliminare una persona o un cantiere, non per una richiesta. Persone: aggiungi o cambia ruolo, ditta, telefono, polo con "contatto"; rinomina con "nome_nuovo"; per toglierla da un polo usa "togli_polo". Cantieri e contratti: per cambiare dati esistenti usa "cantiere" con "id" (o "nome") e "aggiorna":true, "nome_nuovo" per rinominare. Note: "nota" per aggiungere, "elimina" per toglierle. Se chiede di vedere qualcosa ("aprimi il calendario", "fammi vedere la rubrica", "mostrami le cose di Papaleo") usa "mostra" con "pagina" (una di ${JSON.stringify(PAGINE)}) e, se serve, "cerca" (testo da cercare). Puoi mettere più azioni insieme.
 - Non inventare dati. In "risposta" conferma cosa hai fatto e, se utile, ricorda urgenze collegate.
 - Quando fai una domanda (polo, persona, oggetto o richiesta da chiarire) metti "domanda":true: l'utente ti risponderà a voce. Fai una sola domanda per volta, breve. Altrimenti "domanda":false.`,{passo:t=>status("Sto pensando… "+t)});const r=risp.json;
@@ -426,7 +428,8 @@ function calendario(v,lista){
 function card(i){
  const cls=i.fatta?"done":i.scadenza&&i.scadenza<today()?"late":i.scadenza===today()?"today":"";
  const app=i.tipo==="appuntamento";const due=i.scadenza?(app?"📅 "+(cls==="today"?"OGGI ":"")+giorno(i.scadenza):(cls==="late"?"SCADUTA ":cls==="today"?"OGGI ":"Entro ")+fmt(i.scadenza))+(i.ora?" "+i.ora:""):"Senza scadenza";
- const c=el("div",{class:"it "+cls},el("div",{},el("strong",{},i.cosa)),el("div",{class:"meta"},[i.persona||"Attività mia",i.con&&"con "+i.con,i.polo,i.contratto].filter(Boolean).join(" · ")),el("div",{class:"meta"},`${due} · segnata il ${when(i.creata)}`),
+ const c=el("div",{class:"it "+cls+(i.chi?" chi-"+norm(i.chi):"")},el("div",{},i.chi?el("span",{class:"chip chi"},(i.chi==="Romolo"?"👤 ":"🤖 ")+"Affidata a "+i.chi):null,el("strong",{},i.cosa)),
+  i.avanzamento?el("div",{class:"meta avz"},"A che punto: "+i.avanzamento):null,el("div",{class:"meta"},[i.persona||"Attività mia",i.con&&"con "+i.con,i.polo,i.contratto].filter(Boolean).join(" · ")),el("div",{class:"meta"},`${due} · segnata il ${when(i.creata)}`),
   i.perche?el("div",{class:"meta perche"},"Perché: "+i.perche):null,
   i.storia&&i.storia.length?el("div",{class:"meta perche"},i.storia.slice(-2).map(x=>when(x.q)+": "+x.cosa+(x.perche?" — perché "+x.perche:"")).join(" · ")):null);
  let sure=false;const del=el("button",{onclick:()=>{if(!sure){sure=true;del.textContent="Confermi?";return}safe(()=>remove("richieste",i.id))}},"Elimina");
@@ -443,6 +446,7 @@ const ICONE={Scadenze:svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/
  Cronologia:svg('<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/><path d="M12 8v4l2.5 2"/>'),Rubrica:svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2 .7 3.2 2.6 3.5 5.5"/>'),
  Magazzino:svg('<path d="M3 9l9-5 9 5v11H3z"/><path d="M7 20v-7h10v7M7 16h10"/>'),
  Fatte:svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/>')};
+let filtroChi="tutte";
 function render(){
  {const pgx=$("#pagina");if(pgx)pgx.classList.toggle("pany",tab!=="Rubrica")}
  const tp=$("#titpag");if(tp)tp.textContent=tab;
@@ -456,7 +460,12 @@ function render(){
  if(tab==="Calendario")return calendario(v,tutte.filter(i=>i.scadenza&&match(i)));
  if(tab==="Cantieri")return vistaCantieri(v,q,tutte);
  if(tab==="Magazzino")return vistaMagazzino(v,q);
- if(tab==="Scadenze"){if(!open.length)return empty("Nessuna richiesta aperta.");v.append(el("h2",{},`${open.length} aperte, prima le più urgenti`),el("div",{class:"grid"},...open.sort((a,b)=>key(a).localeCompare(key(b))).map(card)))}
+ if(tab==="Scadenze"){if(!open.length)return empty("Nessuna richiesta aperta.");
+  const quante=f=>open.filter(i=>f==="tutte"||(f==="mie"?!i.chi:i.chi===f)).length;
+  v.append(el("div",{class:"filtri"},...[["tutte","Tutte"],["mie","Le faccio io"],["Romolo","👤 Romolo"],["Assistente","🤖 Assistente"]].map(([f,t])=>el("button",{class:filtroChi===f?"on":"",onclick:()=>{filtroChi=f;render()}},`${t} ${quante(f)}`))));
+  const l=open.filter(i=>filtroChi==="tutte"||(filtroChi==="mie"?!i.chi:i.chi===filtroChi));
+  if(!l.length)return empty(filtroChi==="Romolo"?"Niente affidato a Romolo. Di' per esempio: «Romolo deve fare il POS per via Europa a Caivano».":filtroChi==="Assistente"?"Niente affidato all'assistente.":"Niente qui.");
+  v.append(el("h2",{},`${l.length} aperte, prima le più urgenti`),el("div",{class:"grid"},...l.sort((a,b)=>key(a).localeCompare(key(b))).map(card)))}
  else if(tab==="Poli"){v.append(el("div",{class:"grid"},...soloPoli().map(p=>{const l=open.filter(i=>poloDi(i.polo)===p).sort((a,b)=>a.creata-b.creata);const ut=utDi(p);
   const ctr=contrattiDi(p);return el("div",{},el("h2",{},`${p} (${l.length})`),...ctr.map(c=>el("div",{class:"meta ctr"+(statoContratto(c).startsWith("SCADUTO")?" late":/scade/.test(statoContratto(c))?" today":"")},"📄 "+[c.contratto?"n. "+c.contratto:c.nome,c.attivita,statoContratto(c)].filter(Boolean).join(" · "))),...(ut.length?[...l.filter(i=>i.polo===p).map(card),...ut.flatMap(u=>{const lu=l.filter(i=>i.polo===u);return lu.length?[el("div",{class:"tit"},u),...lu.map(card)]:[]})]:l.map(card)))}),...(()=>{const l=open.filter(i=>!i.polo).sort((a,b)=>key(a).localeCompare(key(b)));return l.length?[el("div",{},el("h2",{},`Altre imprese e senza Polo/UT (${l.length})`),...l.map(card))]:[]})()))}
  else if(tab==="Cronologia"||tab==="Fatte"){const l=tutte.filter(i=>match(i)&&(tab==="Cronologia"||i.fatta));

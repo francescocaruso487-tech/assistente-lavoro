@@ -170,3 +170,12 @@ main#amb::-webkit-scrollbar{display:none}
 /* gesti: il browser scorre solo su/giù, destra/sinistra la gestisce l'app (tranne le colonne della Rubrica) */
 #pagina.pany{touch-action:pan-y}
 #view{will-change:transform}
+/* Chi la fa: io, Romolo, l'assistente */
+.filtri{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:4px 0 2px}
+.filtri::-webkit-scrollbar{display:none}
+.filtri button{flex:0 0 auto;border:none;border-radius:999px;padding:7px 12px;font-size:13.5px;background:var(--card);color:var(--ink);box-shadow:var(--ombra);white-space:nowrap}
+.filtri button.on{background:var(--acc);color:var(--onacc);font-weight:600}
+.chip.chi{display:table;font-size:12px;font-weight:600;border-radius:999px;padding:2px 8px;margin-bottom:4px;background:var(--soft,var(--bg));color:var(--acc)}
+.it.chi-romolo .chip.chi{background:#fff1e0;color:#b45309}
+@media(prefers-color-scheme:dark){.it.chi-romolo .chip.chi{background:#3a2610;color:#f5b25a}}
+.meta.avz{color:var(--ink);font-weight:500}

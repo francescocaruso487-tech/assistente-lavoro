@@ -157,41 +157,48 @@ function pannelloUso() {
 
 // ---------- 🔑 chiavi ----------
 function pannelloChiavi() {
- const campi = {};
+ const campi = {}, badge = {};
+ // la chiave si salva DA SOLA appena la incolli, e resta finché non ne incolli una nuova (o tocchi «Togli»)
+ const salvaChiave = (f, v) => { v = String(v || "").replace(/\s+/g, ""); if (v.length < 10 || v === chiave(f)) return;
+  localStorage.setItem(IA_K[f.k], v); const s = iaGet("ass_ia_skip", {}); for (const k of Object.keys(s)) if (k === f.id || k.startsWith(f.id + ":")) delete s[k]; iaPut("ass_ia_skip", s);
+  campi[f.id].value = ""; campi[f.id].placeholder = "Salvata (" + fineChiave(f) + "): incolla qui solo per cambiarla"; badge[f.id].className = "ok"; badge[f.id].textContent = "✅ salvata " + fineChiave(f);
+  if (typeof status === "function") status(f.nome + ": chiave salvata."); };
  const prova = async (f, out) => {
-  const v = campi[f.id].value.replace(/\s+/g, ""), prima = localStorage.getItem(IA_K[f.k]);
+  const v = campi[f.id].value.replace(/\s+/g, "");
   if (!v && !chiave(f)) { out.textContent = "Prima incolla la chiave."; return; }
-  if (v) localStorage.setItem(IA_K[f.k], v);
+  if (v) salvaChiave(f, v);
   const salta = iaGet("ass_ia_skip", {}); for (const k of Object.keys(salta)) if (k === f.id || k.startsWith(f.id + ":")) delete salta[k]; iaPut("ass_ia_skip", salta);
   out.textContent = "⏳ Provo…"; const t0 = Date.now();
   try { const r = await chiediIA('Rispondi solo con questo JSON: {"ok":true}', {solo: f.id, maxTok: 50}); out.textContent = `✅ Funziona: ha risposto ${r.modello} in ${((Date.now() - t0) / 1000).toFixed(1)} s.`; }
   catch (e) { out.textContent = "❌ " + (e.code === "chiave" ? "Chiave non valida." : e.code === "limite" ? "Richieste finite o occupata: riprova più tardi." : "Non risponde" + (e.dettaglio ? " (" + e.dettaglio + ")" : "") + "."); }
-  if (v) { if (prima === null) localStorage.removeItem(IA_K[f.k]); else localStorage.setItem(IA_K[f.k], prima); } // per tenerla tocca Salva
  };
  const blocchi = FORN.map(f => {
   const i = el("input", {type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "data-lpignore": "true", name: "k" + Math.random().toString(36).slice(2), style: "-webkit-text-security:disc", placeholder: chiave(f) ? "Salvata (" + fineChiave(f) + "): incolla qui solo per cambiarla" : f.ph});
   campi[f.id] = i; const out = el("small", {class: "iaout"});
+  i.addEventListener("input", () => salvaChiave(f, i.value)); i.addEventListener("change", () => salvaChiave(f, i.value));
+  badge[f.id] = el("span", {class: chiave(f) ? "ok" : "manca"}, chiave(f) ? "✅ salvata " + fineChiave(f) : "❌ manca");
+  const togli = el("button", {type: "button", onclick: () => { if (togli.dataset.sure) { localStorage.removeItem(IA_K[f.k]); badge[f.id].className = "manca"; badge[f.id].textContent = "❌ manca"; i.placeholder = f.ph; togli.textContent = "Tolta"; } else { togli.dataset.sure = 1; togli.textContent = "Confermi?"; } }}, "Togli");
   const extra = [];
   if (f.id === "openrouter") {
    const s = el("select", {}); const riempi = () => { const c = iaGet("ass_or_modelli", null), sc = localStorage.getItem(IA_K.omod) || ""; s.replaceChildren(
      el("option", {value: ""}, "🔄 Automatico: sceglie l'app e cambia se uno è occupato"), el("option", {value: OR_AUTO}, "🎲 Lascia scegliere a OpenRouter"),
      el("optgroup", {label: `🆓 Gratuiti (${((c || {}).tutti || []).length})`}, ...((c || {}).tutti || []).map(m => el("option", {value: m.id}, m.nome + (m.ctx ? " · " + Math.round(m.ctx / 1000) + "k" : "")))),
      ...(((c || {}).paga || []).length ? [el("optgroup", {label: "💰 A pagamento: si usano solo se li scegli tu (servono crediti)"}, ...c.paga.map(m => el("option", {value: m.id}, `💰 ${m.fam} · ${m.nome} · ${m.pin.toFixed(2)}/${m.pout.toFixed(2)} $ per milione`)))] : [])); s.value = sc; };
-   riempi(); s.dataset.ia = "omod"; campi.omod = s;
+   riempi(); s.dataset.ia = "omod"; campi.omod = s; s.onchange = () => localStorage.setItem(IA_K.omod, s.value);
    if (!iaGet("ass_or_modelli", null) || Date.now() - iaGet("ass_or_modelli", {}).t > 864e5) modelliOR(true).then(riempi).catch(() => {});
    extra.push(el("label", {}, "Modello", s), el("div", {class: "row"}, el("button", {type: "button", onclick: async ev => { ev.target.textContent = "Aggiorno…"; try { await modelliOR(true); riempi(); ev.target.textContent = "✓ Elenco aggiornato"; } catch (e) { ev.target.textContent = "Elenco non raggiungibile"; } }}, "🔄 Aggiorna l'elenco")));
   }
-  if (f.id === "google") { const s = el("select", {}, ...GEMINI_MOD.map(m => el("option", {value: m}, m))); s.value = localStorage.getItem(IA_K.gmod) || GEMINI_MOD[0]; campi.gmod = s; extra.push(el("label", {}, "Modello preferito", s)); }
+  if (f.id === "google") { const s = el("select", {}, ...GEMINI_MOD.map(m => el("option", {value: m}, m))); s.value = localStorage.getItem(IA_K.gmod) || GEMINI_MOD[0]; campi.gmod = s; s.onchange = () => localStorage.setItem(IA_K.gmod, s.value); extra.push(el("label", {}, "Modello preferito", s)); }
   return el("div", {class: "iaf"},
-   el("div", {class: "iah"}, el("b", {}, f.icona + " " + f.nome), el("span", {class: chiave(f) ? "ok" : "manca"}, chiave(f) ? "✅ salvata " + fineChiave(f) : "❌ manca")),
+   el("div", {class: "iah"}, el("b", {}, f.icona + " " + f.nome), badge[f.id]),
    el("small", {}, f.nota + " · " + f.limite), i,
-   el("div", {class: "row"}, el("a", {class: "btnlink", href: f.sito, target: "_blank", rel: "noopener"}, "Prendi la chiave sul sito"), el("button", {type: "button", onclick: () => prova(f, out)}, "🧪 Prova")), out, ...extra);
+   el("div", {class: "row"}, el("a", {class: "btnlink", href: f.sito, target: "_blank", rel: "noopener"}, "Prendi la chiave sul sito"), el("button", {type: "button", onclick: () => prova(f, out)}, "🧪 Prova"), togli), out, ...extra);
  });
  const {ov} = foglio("🔑 Chiavi delle IA",
-  el("p", {class: "note"}, "Ordine: OpenRouter → Groq → SambaNova → Cohere, Google per ultima. Se un modello è occupato o ha finito le richieste passo al successivo (al massimo 6 tentativi), e quel modello lo salto per un'ora. Le chiavi restano solo su questo dispositivo: non vanno su GitHub."),
+  el("p", {class: "note"}, "Incolla la chiave: si salva da sola e resta salvata finché non ne incolli una nuova. Ordine: OpenRouter → Groq → SambaNova → Cohere, Google per ultima. Se un modello è occupato o ha finito le richieste passo al successivo (al massimo 6 tentativi), e quel modello lo salto per un'ora. Le chiavi restano solo su questo dispositivo: non vanno su GitHub."),
   ...blocchi,
   el("div", {class: "row"}, el("button", {class: "pri", type: "button", onclick: () => {
-   for (const f of FORN) { const v = campi[f.id].value.replace(/\s+/g, ""); if (v) { localStorage.setItem(IA_K[f.k], v); const s = iaGet("ass_ia_skip", {}); for (const k of Object.keys(s)) if (k === f.id || k.startsWith(f.id + ":")) delete s[k]; iaPut("ass_ia_skip", s); } }
+   for (const f of FORN) salvaChiave(f, campi[f.id].value);
    if (campi.omod) localStorage.setItem(IA_K.omod, campi.omod.value); if (campi.gmod) localStorage.setItem(IA_K.gmod, campi.gmod.value);
    ov.remove(); if (typeof status === "function") status("Chiavi salvate.");
   }}, "Salva"), el("button", {type: "button", onclick: () => ov.remove()}, "Chiudi")));

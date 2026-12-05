@@ -234,28 +234,14 @@ async function apply(actions,undo,lines){
  }}
 
 // ---------- Gemini ----------
-async function gemini(prompt){
- const key=conf(K.key);const scelto=conf(K.model);
- const lista=[...new Set([scelto,...MODELLI].filter(Boolean))];let ultimo;
- for(const m of lista){
-  const url=`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
-  const body=JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.2,responseMimeType:"application/json"}});
-  let r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body});
-  if(r.status===401||r.status===403)r=await fetch(url+"?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body}); // chiavi nuove "AQ." e vecchie "AIza"
-  if(r.ok){const j=await r.json();const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("");
-   const s=t.indexOf("{"),e=t.lastIndexOf("}");return JSON.parse(t.slice(s,e+1))}
-  ultimo=r.status;let det="";try{const j=await r.json();det=(j.error&&(j.error.status||"")+" "+(j.error.message||"")).trim().slice(0,160)}catch(x){}
-  if(r.status===400||r.status===401||r.status===403){const e=new Error("chiave");e.code="chiave";e.dettaglio=r.status+" "+det;throw e}
-  // 404 = modello non disponibile, 429 = limite raggiunto, 5xx = sovraccarico: provo il modello successivo
- }
- const e=new Error("gemini "+ultimo);e.code=ultimo===429?"limite":"rete";e.dettaglio=ultimo?"errore "+ultimo:"";throw e}
+// Le chiamate all'IA (più fornitori gratuiti, rotazione, consumi) sono in ia.js
 
 let attesaRete=false;
 async function ask(){
  if(busy)return;
  const text=$("#text").value.trim();if(!text){status("Dimmi o scrivi qualcosa.");return}
  const out=$("#out");out.replaceChildren();
- if(!conf(K.key)){bubble("Mi manca la chiave Gemini: incollala in ⚙️ in alto e poi premi di nuovo Invia.");impostazioni();return}
+ if(!haIA()){bubble("Mi manca almeno una chiave delle IA: incollala nel pannello 🔑 e poi premi di nuovo Invia.");pannelloChiavi();return}
  if(!navigator.onLine){bubble("Sei senza rete: ho tenuto il testo e lo invio da solo appena torna la connessione.");attesaRete=true;return}
  busy=true;$("#send").disabled=true;$("#text").value="";bubble(text,true);status("Sto pensando…");zitto();
  const undo=[],lines=[];
@@ -263,7 +249,7 @@ async function ask(){
   const compatto=i=>{const o={id:i.id};for(const k of FIELDS)if(i[k])o[k]=i[k];o.segnata=when(i.creata);return o};
   const list=vivi(items).filter(i=>!i.fatta).sort((a,b)=>b.creata-a.creata).slice(0,200).map(compatto);
   const fatteRecenti=vivi(items).filter(i=>i.fatta&&Date.now()-(i.agg||0)<14*864e5).slice(-30).map(i=>({cosa:i.cosa,persona:i.persona||undefined,polo:i.polo,fatta_il:when(i.agg)}));
-  const r=await gemini(`Sei l'assistente personale di un impiegato tecnico che riceve molte telefonate. Parli in italiano, dai del tu, sei cordiale, sveglio e breve (1-3 frasi adatte a essere lette ad alta voce; per i riepiloghi fino a 6-8 frasi). Registri tu le richieste, senza chiedere conferma.
+  const risp=await chiediIA(`Sei l'assistente personale di un impiegato tecnico che riceve molte telefonate. Parli in italiano, dai del tu, sei cordiale, sveglio e breve (1-3 frasi adatte a essere lette ad alta voce; per i riepiloghi fino a 6-8 frasi). Registri tu le richieste, senza chiedere conferma.
 Adesso è ${new Date().toLocaleString("it-IT",{weekday:"long",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"})} (oggi=${today()}).
 Poli/UT validi: ${JSON.stringify(poli())}
 Rubrica (persone già note): ${JSON.stringify(vivi(people).map(p=>({nome:p.nome,ruolo:p.ruolo||undefined,ditta:p.azienda||undefined,poli:poliDi(p),altri_nomi:p.alias&&p.alias.length?p.alias:undefined})))}
@@ -299,18 +285,18 @@ Regole:
 - COLLEGAMENTI E "SPIEGAMI": per domande su una persona, una ditta o un cantiere/contratto ("spiegami Tecnoellesse", "cosa ho in ballo con Rossi?", "a che punto è il cantiere di via Roma?", "chi segue…", "con chi ho lavorato su…") usa i COLLEGAMENTI: di' chi è (ruolo, ditta, Polo/UT), cosa è aperto e con quale scadenza, le ultime cose fatte, i cantieri e le persone collegate, e le note importanti. Breve e parlato, fino a 6-8 frasi. Se l'utente dice "lui", "loro", "quel cantiere", si riferisce a ciò di cui si parlava prima.
 - IL PERCHÉ: quando l'utente dà un motivo ("rinviamo a lunedì perché manca il permesso", "l'ho chiusa perché l'ha fatta Papaleo"), mettilo in "perche" dell'azione (nuova, modifica o completa). Se dice una decisione o un fatto da ricordare senza una cosa da fare ("ricordati che con Papaleo abbiamo deciso di fare gli scavi solo la mattina perché il comune non vuole", "il contratto manutenzione Caserta scade a giugno") usa l'azione "nota": "testo" = il fatto in breve, "perche" = il motivo se detto, "persona"/"con" = persone coinvolte (nome completo da Rubrica), "azienda" = ditta, "contratto" = cantiere o contratto noto, "polo". Alle domande "perché…?", "cosa avevamo deciso con…?" rispondi usando note, perche e storia delle richieste.
 - Non inventare dati. In "risposta" conferma cosa hai fatto e, se utile, ricorda urgenze collegate.
-- Quando fai una domanda (polo, persona, oggetto o richiesta da chiarire) metti "domanda":true: l'utente ti risponderà a voce. Fai una sola domanda per volta, breve. Altrimenti "domanda":false.`);
+- Quando fai una domanda (polo, persona, oggetto o richiesta da chiarire) metti "domanda":true: l'utente ti risponderà a voce. Fai una sola domanda per volta, breve. Altrimenti "domanda":false.`,{passo:t=>status("Sto pensando… "+t)});const r=risp.json;
   await apply(Array.isArray(r.azioni)?r.azioni:[],undo,lines);
   const a=String(r.risposta||(lines.length?"Fatto.":"Non ho capito, me lo ripeti?"));
   history.push({utente:text},{assistente:a,registrato:lines});status("");
-  const d=bubble([a,...lines].join("\n"));
+  const d=bubble([a,...lines].join("\n"));d.append(el("small",{class:"chi"},risp.fornitore+" · "+risp.modello));
   if(undo.length){const u=el("button",{onclick:async()=>{u.disabled=true;if(await safe(async()=>{while(undo.length){await undo[undo.length-1]();undo.pop()}})){u.textContent="Annullato";history.push({nota:"L'utente ha annullato l'ultima registrazione"})}else u.disabled=false}},"Annulla");d.append(u)}
   const riapri=daVoce&&apriMic&&(r.domanda===true||/\?\s*$/.test(a));
   const attesa=undo.length?20000:8000;
   say(a,riapri?()=>{if(!busy&&!listening)apriMic()}:()=>pulisciChat(attesa));if(!speakOn)pulisciChat(attesa)
  }catch(e){console.error(e);$("#text").value=text;
   if(undo.length){bubble(["Ho registrato solo in parte:",...lines].join("\n"));$("#text").value="";status("Controlla l'elenco.")}
-  else{status("");pulisciChat(30000);bubble(e.code==="chiave"?"Google non accetta la chiave Gemini"+(e.dettaglio?" (dice: "+e.dettaglio+")":"")+". Controllala in ⚙️ con «Prova la chiave». Il testo è rimasto qui sotto.":e.code==="limite"?"Ho finito per ora le richieste gratuite di Gemini. Il testo è rimasto qui sotto: riprova tra qualche minuto.":"Non riesco a parlare con Gemini adesso"+(e.dettaglio?" ("+e.dettaglio+")":"")+". Il testo è rimasto qui sotto: premi Invia per riprovare.")}}
+  else{status("");pulisciChat(30000);bubble(e.code==="chiave"?"Le chiavi delle IA non vengono accettate"+(e.dettaglio?" ("+e.dettaglio+")":"")+". Controllale nel pannello 🔑 con 🧪 Prova. Il testo è rimasto qui sotto.":e.code==="limite"?"Tutte le IA hanno finito per ora le richieste gratuite o sono occupate. Il testo è rimasto qui sotto: riprova tra qualche minuto, oppure aggiungi un'altra chiave nel pannello 🔑.":"Nessuna IA mi ha risposto adesso"+(e.dettaglio?" ("+e.dettaglio+")":"")+". Il testo è rimasto qui sotto: premi Invia per riprovare.")}}
  finally{busy=false;$("#send").disabled=false}}
 
 // ---------- Viste ----------
@@ -511,30 +497,24 @@ function formContatto(d={},chiudi){
 function impostazioni(){
  const s=$("#settings");if(!s.hidden){s.hidden=true;return}
  const inp=(k,ph)=>{const i=el("input",{type:"text",placeholder:ph,autocomplete:"off",autocapitalize:"off",spellcheck:"false","data-lpignore":"true",name:"x"+Math.random().toString(36).slice(2),style:"-webkit-text-security:disc"});i.value=conf(k);i.dataset.orig=i.value;return i};
- const key=inp(K.key,"Incolla qui la chiave (inizia con AQ. o AIza)");
- const mod=el("select",{},...MODELLI.map(m=>el("option",{value:m},m)));mod.value=conf(K.model)||MODELLI[0];
  const tok=inp(K.tok,"Facoltativo: codice GitHub (ghp_…)");
  const f=el("form",{class:"box",autocomplete:"off"},el("strong",{},"Impostazioni"),
-  el("label",{},"Chiave Gemini (Google AI Studio)",key),el("small",{},"La prendi gratis su ",el("a",{href:"https://aistudio.google.com/apikey",target:"_blank",rel:"noopener"},"aistudio.google.com/apikey"),". Resta solo su questo dispositivo."),
-  el("div",{class:"row"},el("button",{type:"button",onclick:async ev=>{const b=ev.target;const prima=conf(K.key);if(key.value!==key.dataset.orig)localStorage.setItem(K.key,key.value.trim());b.textContent="Provo…";
-   try{await gemini('Rispondi solo con JSON {"ok":true}');b.textContent="✓ La chiave funziona"}catch(e){b.textContent="✗ "+(e.code==="chiave"?"Chiave rifiutata: ":e.code==="limite"?"Limite raggiunto: ":"Errore: ")+(e.dettaglio||"")}
-   if(key.value===key.dataset.orig)localStorage.setItem(K.key,prima)}},"Prova la chiave")),
-  el("label",{},"Modello",mod),el("small",{},"Se uno non risponde o finisce il limite, provo da solo il successivo."),
+  el("div",{class:"row"},el("button",{type:"button",onclick:()=>{s.hidden=true;pannelloChiavi()}},"🔑 Chiavi delle IA"),el("button",{type:"button",onclick:()=>{s.hidden=true;pannelloUso()}},"📊 Consumi")),
+  el("small",{},"Gemini, OpenRouter, Groq, SambaNova e Cohere: le chiavi restano solo su questo dispositivo."),
   el("label",{},"Sincronizzazione telefono/PC",tok),el("small",{},"Con un codice GitHub che può solo gestire i Gist, i dati restano uguali su tutti i dispositivi. Usa lo stesso codice su telefono e PC."),
   el("div",{class:"row"},el("button",{class:"pri",type:"submit"},"Salva"),el("button",{type:"button",onclick:()=>s.hidden=true},"Chiudi")),
   el("div",{class:"row"},el("button",{type:"button",onclick:linkConfig},"Copia link di configurazione")),
-  el("small",{},"Il link contiene chiave e codice: aprilo su un altro dispositivo per configurarlo in un colpo. Non condividerlo."),
+  el("small",{},"Il link contiene le chiavi delle IA e il codice: aprilo su un altro dispositivo per configurarlo in un colpo. Non condividerlo."),
   el("div",{class:"row"},el("button",{type:"button",onclick:esportaBackup},"Salva copia dei dati"),el("button",{type:"button",onclick:importaBackup},"Ripristina copia")));
  f.onsubmit=e=>{e.preventDefault();
   // salvo solo i campi che hai davvero cambiato, così un riempimento automatico del browser non sovrascrive nulla
-  if(key.value!==key.dataset.orig)localStorage.setItem(K.key,key.value.trim());localStorage.setItem(K.model,mod.value);
   if(tok.value!==tok.dataset.orig){const nuovo=tok.value.replace(/\s+/g,"");if(nuovo!==conf(K.tok)){localStorage.setItem(K.tok,nuovo);localStorage.removeItem(K.gist)}}
   const tk=conf(K.tok);if(tk.startsWith("ghp_")&&tk.length!==40){status("Il codice GitHub sembra incompleto ("+tk.length+" caratteri invece di 40): ricopialo col tasto Copia di GitHub.");return}
   s.hidden=true;status("Impostazioni salvate.");if(conf(K.tok))sincronizza();else syncMsg("")};
  s.replaceChildren(f);s.hidden=false}
 function scarica(nome,testo,tipo){const a=el("a",{href:URL.createObjectURL(new Blob([testo],{type:tipo})),download:nome});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function linkConfig(){
- const c=btoa(unescape(encodeURIComponent(JSON.stringify({k:conf(K.key),t:conf(K.tok),m:conf(K.model)}))));
+ const c=btoa(unescape(encodeURIComponent(JSON.stringify({k:conf(K.key),t:conf(K.tok),m:conf(K.model),o:conf(IA_K.okey),g:conf(IA_K.gkey),s:conf(IA_K.skey),c:conf(IA_K.ckey)}))));
  const u=location.origin+location.pathname+"#cfg="+encodeURIComponent(c);
  try{await navigator.clipboard.writeText(u);status("Link copiato. Incollalo nel browser dell'altro dispositivo.")}catch(e){prompt("Copia questo link:",u)}}
 function esportaBackup(){scarica(`assistente-backup-${today()}.json`,JSON.stringify({richieste:items,persone:people,cantieri,note,poli:poliExtra}),"application/json")}
@@ -578,9 +558,11 @@ $("#csv").onclick=()=>{const c=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v
  const rows=[["Segnata il","Persona","Polo/UT","Richiesta","Contratto","Scadenza","Ora","Stato"],...vivi(items).sort((a,b)=>a.creata-b.creata).map(i=>[new Date(i.creata).toLocaleString("it-IT"),i.persona,i.polo,i.cosa,i.contratto,fmt(i.scadenza),i.ora,i.fatta?"Fatta":"Aperta"])];
  scarica("richieste.csv","﻿"+rows.map(r=>r.map(c).join(";")).join("\r\n"),"text/csv;charset=utf-8")};
 
+// 🔑 e 📊 accanto alla ricerca
+{const cs=$("#search");const riga=el("div",{class:"cercariga"});cs.replaceWith(riga);riga.append(cs,el("button",{id:"bkey",type:"button","aria-label":"Chiavi delle IA",onclick:pannelloChiavi},"🔑"),el("button",{id:"buso",type:"button","aria-label":"Consumi delle IA",onclick:pannelloUso},"📊 "+usoOggi().n))}
 // Link di configurazione: #cfg=... salva chiave e codice in un colpo (utile se il browser cancella i dati alla chiusura)
 try{const m=location.hash.match(/cfg=([^&]+)/);if(m){const c=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
- if(c.k)localStorage.setItem(K.key,c.k);if(c.t){if(c.t!==conf(K.tok))localStorage.removeItem(K.gist);localStorage.setItem(K.tok,c.t)}if(c.m)localStorage.setItem(K.model,c.m);
+ if(c.k)localStorage.setItem(K.key,c.k);if(c.t){if(c.t!==conf(K.tok))localStorage.removeItem(K.gist);localStorage.setItem(K.tok,c.t)}if(c.m)localStorage.setItem(K.model,c.m);for(const [x,k] of [["o",IA_K.okey],["g",IA_K.gkey],["s",IA_K.skey],["c",IA_K.ckey]])if(c[x])localStorage.setItem(k,c[x]);
  window.history.replaceState(null,"",location.pathname+location.search)}}catch(e){}
 caricaLocale();
 if(!localStorage.getItem("ass_lazio_sud")){const L="Polo Lazio",N="Polo Lazio Sud",t=Date.now(); // rinomina una volta sola, anche nei dati sincronizzati
@@ -596,7 +578,7 @@ try{const m=location.hash.match(/rubrica=([^&]+)/);if(m){const lista=JSON.parse(
  const r=importaPersone(pers);salvaLocale();tab="Rubrica";setTimeout(()=>{status(`Rubrica caricata: ${r.nuove} contatti nuovi, ${r.aggiornate} completati.`);pianificaSync()},500);
  window.history.replaceState(null,"",location.pathname+location.search)}}catch(e){console.error(e)}
 loaded=true;render();microfono();
-if(!conf(K.key)){status("Primo avvio: tocca ⚙️ in alto e incolla la chiave Gemini.");impostazioni()}
+if(!haIA()){status("Primo avvio: tocca 🔑 accanto alla ricerca e incolla almeno una chiave delle IA.");pannelloChiavi()}
 if(conf(K.tok))sincronizza();
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")sincronizza()});
 window.addEventListener("online",()=>{sincronizza();if(attesaRete&&$("#text").value.trim()){attesaRete=false;ask()}});window.addEventListener("focus",sincronizza);

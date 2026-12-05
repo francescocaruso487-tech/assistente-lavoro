@@ -108,3 +108,30 @@ body{padding-top:0}
 .it.nota{border-left:4px solid var(--acc)}
 .colleg{background:var(--soft,var(--bg));border-radius:16px;padding:10px 12px;margin:6px 0 10px}
 .colleg .meta{margin-top:3px}
+/* 🔑 chiavi e 📊 consumi delle IA */
+.cercariga{display:flex;gap:8px;align-items:center}
+.cercariga #search{flex:1;min-width:0;margin:0}
+.cercariga button{flex:0 0 auto;border:none;border-radius:999px;padding:10px 12px;background:var(--card);color:var(--ink);box-shadow:var(--ombra);font-size:15px;white-space:nowrap}
+.iabox{max-height:88vh;overflow:auto}
+.iatop{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.iatop .x{border:none;background:transparent;font-size:20px;padding:4px 8px;color:var(--mut)}
+.iaf{background:var(--soft,var(--bg));border-radius:16px;padding:10px 12px;margin:8px 0}
+.iaf .iah{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.iaf .ok{color:var(--ok);font-size:13px}.iaf .manca,.usor .manca{color:var(--bad);font-size:12px}
+.iaf input,.iaf select{margin-top:6px}
+.btnlink{display:inline-flex;align-items:center;justify-content:center;padding:8px 12px;border-radius:999px;background:var(--card);color:var(--acc);text-decoration:none;font-weight:600;font-size:14px}
+.iaout{display:block;margin-top:4px}
+.bubble .chi,#chat .chi{display:block;font-size:11px;color:var(--mut);margin-top:4px}
+.usot{display:grid;gap:4px;margin:8px 0}
+.usoh,.usor{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:6px;align-items:center}
+.usoh span{font-size:12px;color:var(--mut);text-align:center}
+.usor>span:first-child{display:flex;flex-direction:column}
+.usor>span:not(:first-child){display:flex;flex-direction:column;align-items:center}
+.usor small{font-size:11px;color:var(--mut)}.usor .warn{color:var(--warn)}
+.usog{margin:10px 0}.usob{display:grid;grid-template-columns:54px 1fr 28px;gap:6px;align-items:center;font-size:12px;margin:3px 0}
+.usobar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line)}
+.usobar i,.u-dot{display:inline-block;height:100%}
+.u-dot{width:10px;height:10px;border-radius:50%;margin:0 4px 0 8px;vertical-align:middle}
+.usoleg{font-size:12px;color:var(--mut);margin-top:4px}
+.u-openrouter{background:#8b5cf6}.u-groq{background:#f97316}.u-sambanova{background:#22c55e}.u-cohere{background:#a16207}.u-google{background:#3b82f6}
+.comp{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:3px 0}

@@ -51,7 +51,8 @@ button.sel{background:var(--ink);color:var(--bg)}
 
 </style>
 </head>
-<body><main>
+<body><main id="amb">
+<section id="amb1" class="amb">
 <style>
 h1{font-size:20px;margin:0 0 12px;text-align:center}
 #mic{display:block;margin:6px auto 10px;width:128px;height:128px;border-radius:50%;font-size:17px;font-weight:700;background:var(--acc);color:var(--onacc);border:8px solid color-mix(in srgb,var(--acc) 30%,var(--bg))}
@@ -73,6 +74,8 @@ label{display:block;font-size:13px;color:var(--mut);margin-top:8px}
 <div id="chat" aria-live="polite"></div>
 <div id="out"></div>
 </section>
+<button id="giu" type="button" aria-label="Vai alle pagine"><span class="freccia"></span><span>Scadenze, calendario, rubrica…</span></button>
+</section>
 <style>
 nav{display:flex;gap:6px;margin:22px 0 10px;overflow-x:auto}nav button{flex:1;white-space:nowrap}nav button.sel{background:var(--ink);color:var(--bg)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;align-items:start}
@@ -81,12 +84,17 @@ h2{font-size:15px;margin:14px 0 6px}
 .it.late{border-left-color:var(--bad)}.it.today{border-left-color:var(--warn)}.it.done{opacity:.6;border-left-color:var(--ok)}
 .meta{font-size:13px;color:var(--mut)}.it .row button{padding:5px 8px;font-size:14px}
 </style>
-<nav id="nav"></nav>
+<section id="amb2" class="amb">
+<div class="amb2top"><button id="su" type="button" aria-label="Torna al microfono"><span class="freccia"></span></button><div id="titpag"></div></div>
 <input id="search" placeholder="Cerca persona, cantiere, richiesta…" aria-label="Cerca">
+<div id="pagina">
 <div id="view"><p class="note">Carico i tuoi dati…</p></div>
 <div class="row"><button id="addpolo">Aggiungi polo / UT</button><button id="csv">Scarica per Excel</button></div>
 <div id="extra"></div>
 <p id="sync"></p>
+</div>
+<nav id="nav"></nav>
+</section>
 </main>
 <link rel="stylesheet" href="tema.css">
 <script src="ia.js"></script>

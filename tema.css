@@ -135,3 +135,26 @@ body{padding-top:0}
 .usoleg{font-size:12px;color:var(--mut);margin-top:4px}
 .u-openrouter{background:#8b5cf6}.u-groq{background:#f97316}.u-sambanova{background:#22c55e}.u-cohere{background:#a16207}.u-google{background:#3b82f6}
 .comp{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:3px 0}
+/* ---------- Due ambienti: sopra il microfono (fisso), sotto le pagine ---------- */
+html,body{height:100%;overflow:hidden}
+main#amb{position:fixed;inset:0;max-width:none;padding:0;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior:none;scrollbar-width:none}
+main#amb::-webkit-scrollbar{display:none}
+.amb{height:100vh;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;max-width:1100px;margin:0 auto;box-sizing:border-box}
+#amb1{overflow-y:auto;overscroll-behavior-y:auto;padding:max(14px,env(safe-area-inset-top)) 16px 0}
+#amb1 .talk{flex:1;display:flex;flex-direction:column;justify-content:center;width:100%;max-width:640px;margin:0 auto;padding-bottom:8px}
+#amb1 #chat:empty,#amb1 #out:empty{display:none}
+#giu{flex:0 0 auto;align-self:center;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;box-shadow:none;border:none;color:var(--mut);font-size:13px;padding:8px 16px calc(12px + env(safe-area-inset-bottom));animation:sali 2.4s ease-in-out infinite}
+.freccia{width:12px;height:12px;border-left:2.5px solid currentColor;border-top:2.5px solid currentColor;transform:rotate(45deg);margin-top:6px;border-radius:2px}
+@keyframes sali{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+#amb2{padding:max(10px,env(safe-area-inset-top)) 16px 0;gap:8px}
+.amb2top{display:flex;align-items:center;gap:10px}
+#su{width:40px;height:40px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;background:var(--card);box-shadow:var(--ombra);border:none;color:var(--ink)}
+#su .freccia{transform:rotate(225deg);margin:0 0 5px}
+#titpag{font-size:24px;font-weight:700}
+#pagina{flex:1;overflow-y:auto;overscroll-behavior-y:auto;padding-bottom:12px;min-height:0}
+#view{min-height:0}
+#amb2 nav#nav{position:static;transform:none;margin:0 -16px;border-radius:0;border:none;box-shadow:none;padding:6px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+@media(min-width:1000px){#amb2 nav#nav{margin:0 auto 14px;border-radius:24px;border:1px solid var(--line);padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.12);width:fit-content;left:auto}}
+#view.da-destra{animation:entraD .25s ease-out}#view.da-sinistra{animation:entraS .25s ease-out}
+@keyframes entraD{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}
+@keyframes entraS{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}

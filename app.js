@@ -192,19 +192,32 @@ function localParse(t){
 
 // La conversazione sparisce da sola dopo un po' (resta di più se c'è il pulsante Annulla)
 let pulisciT=null;function pulisciChat(ms){clearTimeout(pulisciT);pulisciT=setTimeout(()=>{if(busy||listening)return pulisciChat(4000);$("#chat").replaceChildren();status("")},ms)}
-function bubble(t,me){clearTimeout(pulisciT);const d=el("div",{class:me?"me":""},t);const c=$("#chat");c.append(d);while(c.children.length>8)c.firstChild.remove();d.scrollIntoView({block:"nearest"});return d}
+function bubble(t,me){clearTimeout(pulisciT);const d=el("div",{class:me?"me":""},t);const c=$("#chat");c.append(d);while(c.children.length>8)c.firstChild.remove();const a1=$("#amb1");if(a1)a1.scrollTop=a1.scrollHeight;return d}
 const FIELDS=["persona","con","polo","cosa","contratto","scadenza","ora","tipo","perche"];
 function clean(x){const d={};for(const k of FIELDS)if(x[k]!=null&&x[k]!=="")d[k]=String(x[k]).trim();if(d.polo==="Polo Lazio")d.polo="Polo Lazio Sud";if(d.polo&&!poli().includes(d.polo))delete d.polo;if(d.scadenza&&!/^\d{4}-\d\d-\d\d$/.test(d.scadenza))delete d.scadenza;delete d.tipo;const td=x.tipo_data||(["scadenza","appuntamento"].includes(x.tipo)?x.tipo:"");if(td)d.tipo=td==="appuntamento"?"appuntamento":"scadenza";return d}
 async function apply(actions,undo,lines){
  for(const x of actions){
+  if(x.tipo==="mostra"){const pg=PAGINE.find(n=>norm(n)===norm(x.pagina));if(pg){$("#search").value=String(x.cerca||"");tab="";vaiPagina(pg);setTimeout(()=>vaiAmbiente(2),400)}continue}
+  if(x.tipo==="elimina"){const cosa=norm(x.oggetto||"richiesta");
+   const lista=cosa.startsWith("pers")||cosa.startsWith("cont")?"persone":cosa.startsWith("cant")||cosa.startsWith("contr")||cosa.startsWith("prat")?"cantieri":cosa.startsWith("not")?"note":"richieste";
+   const arr=vivi(lista==="persone"?people:lista==="cantieri"?cantieri:lista==="note"?note:items);
+   const o=arr.find(z=>z.id===x.id)||(lista==="persone"?trovaPersona(x.nome||x.persona||""):lista==="cantieri"?trovaCantiere(x.nome||x.contratto||""):null);
+   if(!o){lines.push("Non ho trovato cosa eliminare.");continue}
+   await remove(lista,o.id);undo.push(()=>save(lista,o));lines.push("Eliminato: "+(o.cosa||o.nome||o.testo));continue}
+  if(x.tipo==="riapri"){const old=vivi(items).find(i=>i.id===x.id);if(!old)continue;const o={...old,fatta:false,storia:[...(old.storia||[]),{q:Date.now(),cosa:"riaperta",perche:String(x.perche||"")}].slice(-20)};
+   await save("richieste",o);undo.push(()=>save("richieste",old));lines.push("Riaperta: "+o.cosa);continue}
   if(x.tipo==="scadenza"||x.tipo==="appuntamento"||!x.tipo){x.tipo_data=x.tipo_data||x.tipo;x.tipo=x.id&&vivi(items).some(i=>i.id===x.id)?"modifica":"nuova"} // Gemini a volte confonde i due "tipo"
   if(x.tipo==="contatto"){const nome=String(x.persona||"").trim();if(!nome)continue;const polo=poli().includes(x.polo)?x.polo:"";const ruolo=RUOLI.includes(x.ruolo)?x.ruolo:"";
    const prima=trovaPersona(nome);const p=await assicuraPersona(nome,polo,String(x.telefono||"").trim(),undo);if(!p)continue;
    const ora=vivi(people).find(z=>z.id===p.id)||p;let nuovo={...ora};
-   if(ruolo)nuovo.ruolo=ruolo;if(x.azienda)nuovo.azienda=String(x.azienda).trim();if(nuovo.ruolo===COLLEGA){nuovo.azienda="Campania Gas";if(x.squadra)nuovo.squadra=String(x.squadra).trim()}
+   if(ruolo)nuovo.ruolo=ruolo;if(x.nome_nuovo&&String(x.nome_nuovo).trim()){const vecchio=nuovo.nome;nuovo.nome=String(x.nome_nuovo).trim();for(const i of vivi(items).filter(i=>i.persona===vecchio)){await save("richieste",{...i,persona:nuovo.nome});undo.push(()=>save("richieste",i))}}if(x.togli_polo&&poliDi(nuovo).includes(x.togli_polo))nuovo=conPoli(nuovo,poliDi(nuovo).filter(z=>z!==x.togli_polo));if(x.azienda)nuovo.azienda=String(x.azienda).trim();if(nuovo.ruolo===COLLEGA){nuovo.azienda="Campania Gas";if(x.squadra)nuovo.squadra=String(x.squadra).trim()}
    if(prima&&polo&&!poliDi(ora).includes(polo))nuovo=conPoli(nuovo,ITALGAS.has(nuovo.ruolo)?[polo]:[...poliDi(ora),polo]); // Italgas: spostamento; ditte: polo in più
    if(JSON.stringify(nuovo)!==JSON.stringify(ora)){await save("persone",nuovo);undo.push(()=>save("persone",ora))}
    lines.push(`Rubrica: ${nuovo.nome} · ${[nuovo.ruolo,nuovo.azienda,poliDi(nuovo).join(", ")||(nuovo.ruolo===ALTRA||nuovo.ruolo===COLLEGA?"":"polo da indicare"),nuovo.telefono].filter(Boolean).join(" · ")}`);continue}
+  if(x.tipo==="cantiere"&&(x.id||x.nome_nuovo||x.aggiorna)){const c=vivi(cantieri).find(z=>z.id===x.id)||trovaCantiere(x.nome||x.contratto||"");
+   if(c){const n={...c};if(x.nome_nuovo)n.nome=String(x.nome_nuovo).trim();if(poli().includes(x.polo))n.polo=x.polo;for(const [k,v] of [["tipo",x.categoria],["note",x.note],["contratto",x.numero],["attivita",x.attivita]])if(v)n[k]=String(v).trim();
+    await save("cantieri",n);undo.push(()=>save("cantieri",c));if(n.nome!==c.nome)for(const i of vivi(items).filter(i=>i.contratto===c.nome)){await save("richieste",{...i,contratto:n.nome});undo.push(()=>save("richieste",i))}
+    lines.push(`Aggiornato: ${n.nome}${n.polo?" · "+n.polo:""}${n.attivita?" · "+n.attivita:""}`);continue}}
   if(x.tipo==="cantiere"){const c=await assicuraCantiere(x.nome||x.contratto||x.cosa,poli().includes(x.polo)?x.polo:"",{tipo:x.categoria,note:x.note,contratto:x.numero,attivita:x.attivita},undo);
    if(c)lines.push(`Memoria: ${c.nome}${c.polo?" · "+c.polo:""}${c.tipo?" · "+c.tipo:""}`);continue}
   if(x.tipo==="nota"){const testo=String(x.testo||x.cosa||"").trim();if(!testo)continue;
@@ -248,19 +261,19 @@ async function ask(){
  try{
   const compatto=i=>{const o={id:i.id};for(const k of FIELDS)if(i[k])o[k]=i[k];o.segnata=when(i.creata);return o};
   const list=vivi(items).filter(i=>!i.fatta).sort((a,b)=>b.creata-a.creata).slice(0,200).map(compatto);
-  const fatteRecenti=vivi(items).filter(i=>i.fatta&&Date.now()-(i.agg||0)<14*864e5).slice(-30).map(i=>({cosa:i.cosa,persona:i.persona||undefined,polo:i.polo,fatta_il:when(i.agg)}));
+  const fatteRecenti=vivi(items).filter(i=>i.fatta&&Date.now()-(i.agg||0)<14*864e5).slice(-30).map(i=>({id:i.id,cosa:i.cosa,persona:i.persona||undefined,polo:i.polo,fatta_il:when(i.agg)}));
   const risp=await chiediIA(`Sei l'assistente personale di un impiegato tecnico che riceve molte telefonate. Parli in italiano, dai del tu, sei cordiale, sveglio e breve (1-3 frasi adatte a essere lette ad alta voce; per i riepiloghi fino a 6-8 frasi). Registri tu le richieste, senza chiedere conferma.
 Adesso è ${new Date().toLocaleString("it-IT",{weekday:"long",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"})} (oggi=${today()}).
 Poli/UT validi: ${JSON.stringify(poli())}
 Rubrica (persone già note): ${JSON.stringify(vivi(people).map(p=>({nome:p.nome,ruolo:p.ruolo||undefined,ditta:p.azienda||undefined,poli:poliDi(p),altri_nomi:p.alias&&p.alias.length?p.alias:undefined})))}
-Cantieri, contratti e pratiche già noti (un contratto copre un tipo di attività su un polo o una UT): ${JSON.stringify(vivi(cantieri).map(c=>({nome:c.nome,polo:c.polo||undefined,tipo:c.tipo||undefined,numero:c.contratto||undefined,attivita:c.attivita||undefined})))}
+Cantieri, contratti e pratiche già noti (un contratto copre un tipo di attività su un polo o una UT): ${JSON.stringify(vivi(cantieri).map(c=>({id:c.id,nome:c.nome,polo:c.polo||undefined,tipo:c.tipo||undefined,numero:c.contratto||undefined,attivita:c.attivita||undefined})))}
 Richieste aperte: ${JSON.stringify(list)}
 Fatte negli ultimi 14 giorni: ${JSON.stringify(fatteRecenti)}
-Note e decisioni ricordate (le più recenti): ${JSON.stringify(ultime(vivi(note),40).map(breveN))}
+Note e decisioni ricordate (le più recenti): ${JSON.stringify(ultime(vivi(note),40).map(n=>({id:n.id,...breveN(n)})))}
 COLLEGAMENTI di ciò che è nominato nel messaggio (persone, ditte, cantieri, con tutto quello che li riguarda, anche lo storico): ${JSON.stringify(dossier(text))}
 Conversazione recente: ${JSON.stringify(history.slice(-8))}
 Nuovo messaggio (può venire da dettatura, con errori): ${JSON.stringify(text)}
-Rispondi SOLO con JSON: {"azioni":[{"tipo":"nuova"|"completa"|"modifica"|"contatto"|"cantiere"|"nota","id":"","persona":"","con":"","polo":"","tipo_data":"scadenza"|"appuntamento","cosa":"","contratto":"","scadenza":"AAAA-MM-GG","ora":"HH:MM","telefono":"","ruolo":"","azienda":"","squadra":"","nome":"","categoria":"","numero":"","attivita":"","note":"","testo":"","perche":""}],"risposta":"","domanda":false}
+Rispondi SOLO con JSON: {"azioni":[{"tipo":"nuova"|"completa"|"modifica"|"riapri"|"elimina"|"contatto"|"cantiere"|"nota"|"mostra","id":"","persona":"","con":"","polo":"","tipo_data":"scadenza"|"appuntamento","cosa":"","contratto":"","scadenza":"AAAA-MM-GG","ora":"HH:MM","telefono":"","ruolo":"","azienda":"","squadra":"","nome":"","categoria":"","numero":"","attivita":"","note":"","testo":"","perche":"","oggetto":"","nome_nuovo":"","togli_polo":"","aggiorna":false,"pagina":"","cerca":""}],"risposta":"","domanda":false}
 Regole:
 - PERSONE: una persona della Rubrica è sempre la stessa persona. Riconoscila anche se l'utente dice solo il nome ("Simone"), solo il cognome ("Rossi"), nome e cognome invertiti o storpiati dalla dettatura ("Simone Rosi"). In "persona" scrivi SEMPRE il nome completo esattamente come in Rubrica. Se la persona ha un solo polo usalo senza chiederlo. Le figure Italgas (responsabile, tecnico, focal point) hanno un solo polo: quello attuale in Rubrica. Ditte, subappaltatori, amianto e direzione lavori possono coprire più poli: se ne copre più di uno e dal messaggio non si capisce quale, chiedi il polo. Si può riconoscere una persona anche dalla ditta (es. "quelli di Papaleo"). Se più persone della Rubrica possono corrispondere (es. due "Simone"), chiedi quale intende (domanda:true). Se nella conversazione recente si parlava già di una persona, "lui/lei" o il solo nome si riferiscono a quella.
 - Se la persona non è in Rubrica, è nuova: scrivi nome e cognome come detti (iniziali maiuscole).
@@ -284,6 +297,7 @@ Regole:
 - CAPIRE BENE: il messaggio può essere lungo, confuso o dettato male e contenere PIÙ cose da segnare: crea un'azione per ciascuna. Correggi i nomi storpiati usando Rubrica e cantieri. Gergo che devi capire: PDR (punto di riconsegna, "pi di erre"), matricola del contatore, gruppo di misura (GdM), allaccio/derivazione d'utenza, presa, colonna montante, riduttore, cabina REMI, rete in bassa/media pressione, rinnovo rete, scavo e ripristino stradale, occupazione suolo pubblico/permessi comunali, sopralluogo, collaudo, prova di tenuta, as-built, contabilità/contabilizzazione, SAL (stato avanzamento lavori), consuntivo, preventivo, ODL (ordine di lavoro), verbale, DL (direzione lavori), CSE, CSP, POS, PSC, DURC, autorizzazione al subappalto, smaltimento amianto (cemento-amianto), Italgas (committente), Campania Gas (impresa dell'utente).
 - COLLEGAMENTI E "SPIEGAMI": per domande su una persona, una ditta o un cantiere/contratto ("spiegami Tecnoellesse", "cosa ho in ballo con Rossi?", "a che punto è il cantiere di via Roma?", "chi segue…", "con chi ho lavorato su…") usa i COLLEGAMENTI: di' chi è (ruolo, ditta, Polo/UT), cosa è aperto e con quale scadenza, le ultime cose fatte, i cantieri e le persone collegate, e le note importanti. Breve e parlato, fino a 6-8 frasi. Se l'utente dice "lui", "loro", "quel cantiere", si riferisce a ciò di cui si parlava prima.
 - IL PERCHÉ: quando l'utente dà un motivo ("rinviamo a lunedì perché manca il permesso", "l'ho chiusa perché l'ha fatta Papaleo"), mettilo in "perche" dell'azione (nuova, modifica o completa). Se dice una decisione o un fatto da ricordare senza una cosa da fare ("ricordati che con Papaleo abbiamo deciso di fare gli scavi solo la mattina perché il comune non vuole", "il contratto manutenzione Caserta scade a giugno") usa l'azione "nota": "testo" = il fatto in breve, "perche" = il motivo se detto, "persona"/"con" = persone coinvolte (nome completo da Rubrica), "azienda" = ditta, "contratto" = cantiere o contratto noto, "polo". Alle domande "perché…?", "cosa avevamo deciso con…?" rispondi usando note, perche e storia delle richieste.
+- SEI TU CHE COMANDI TUTTA L'APP: l'utente non deve mai toccare le pagine, puoi fare tutto a voce. Sposta un appuntamento o una scadenza = "modifica" (id, nuova "scadenza"/"ora", "perche" se detto). Cambia polo, persona, oggetto = "modifica". Ha fatto = "completa"; "riaprila", "non era fatta" = "riapri" (id). Cancella/togli = "elimina" con "oggetto": "richiesta"|"persona"|"cantiere"|"nota" e "id" (per persona o cantiere anche solo "nome"); chiedi conferma (domanda:true) prima di eliminare una persona o un cantiere, non per una richiesta. Persone: aggiungi o cambia ruolo, ditta, telefono, polo con "contatto"; rinomina con "nome_nuovo"; per toglierla da un polo usa "togli_polo". Cantieri e contratti: per cambiare dati esistenti usa "cantiere" con "id" (o "nome") e "aggiorna":true, "nome_nuovo" per rinominare. Note: "nota" per aggiungere, "elimina" per toglierle. Se chiede di vedere qualcosa ("aprimi il calendario", "fammi vedere la rubrica", "mostrami le cose di Papaleo") usa "mostra" con "pagina" (una di ${JSON.stringify(PAGINE)}) e, se serve, "cerca" (testo da cercare). Puoi mettere più azioni insieme.
 - Non inventare dati. In "risposta" conferma cosa hai fatto e, se utile, ricorda urgenze collegate.
 - Quando fai una domanda (polo, persona, oggetto o richiesta da chiarire) metti "domanda":true: l'utente ti risponderà a voce. Fai una sola domanda per volta, breve. Altrimenti "domanda":false.`,{passo:t=>status("Sto pensando… "+t)});const r=risp.json;
   await apply(Array.isArray(r.azioni)?r.azioni:[],undo,lines);
@@ -350,7 +364,7 @@ function card(i){
   i.perche?el("div",{class:"meta perche"},"Perché: "+i.perche):null,
   i.storia&&i.storia.length?el("div",{class:"meta perche"},i.storia.slice(-2).map(x=>when(x.q)+": "+x.cosa+(x.perche?" — perché "+x.perche:"")).join(" · ")):null);
  let sure=false;const del=el("button",{onclick:()=>{if(!sure){sure=true;del.textContent="Confermi?";return}safe(()=>remove("richieste",i.id))}},"Elimina");
- c.append(el("div",{class:"row"},el("button",{onclick:()=>safe(()=>save("richieste",{...i,fatta:!i.fatta}))},i.fatta?"Riapri":"Fatta"),el("button",{onclick:()=>{$("#out").replaceChildren(form(i,"Modifica"));$("#out").scrollIntoView()}},"Modifica"),del));
+ c.append(el("div",{class:"row"},el("button",{onclick:()=>safe(()=>save("richieste",{...i,fatta:!i.fatta}))},i.fatta?"Riapri":"Fatta"),el("button",{onclick:()=>{$("#out").replaceChildren(form(i,"Modifica"));vaiAmbiente(1);setTimeout(()=>$("#out").scrollIntoView({block:"nearest"}),350)}},"Modifica"),del));
  return c}
 function cardNota(n){const chi=[...(n.legati||[]),n.ditta,n.contratto,n.polo].filter(Boolean).join(" · ");
  const c=el("div",{class:"it nota"},el("div",{},el("strong",{},"📝 "+n.testo)),n.perche?el("div",{class:"meta perche"},"Perché: "+n.perche):null,el("div",{class:"meta"},[chi,"il "+when(n.creata)].filter(Boolean).join(" · ")));
@@ -363,8 +377,9 @@ const ICONE={Scadenze:svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/
  Cronologia:svg('<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/><path d="M12 8v4l2.5 2"/>'),Rubrica:svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2 .7 3.2 2.6 3.5 5.5"/>'),
  Fatte:svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/>')};
 function render(){
+ const tp=$("#titpag");if(tp)tp.textContent=tab;
  const og=$("#oggi");if(og)og.textContent=new Date().toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"});
- const nav=$("#nav");nav.replaceChildren(...["Scadenze","Calendario","Poli","Cantieri","Cronologia","Rubrica","Fatte"].map(n=>{const b=el("button",{class:n===tab?"sel":"",onclick:()=>{if(tab===n)return;const top=$("#search").getBoundingClientRect().top;tab=n;render();if(top<0)scrollTo(0,$("#search").offsetTop-12)}});b.innerHTML=ICONE[n]||"";b.append(n);return b}));
+ const nav=$("#nav");nav.replaceChildren(...["Scadenze","Calendario","Poli","Cantieri","Cronologia","Rubrica","Fatte"].map(n=>{const b=el("button",{class:n===tab?"sel":"",onclick:()=>vaiPagina(n)});b.innerHTML=ICONE[n]||"";b.append(n);return b}));
  if(!loaded)return;
  const tutte=vivi(items),pers=vivi(people);
  const q=norm($("#search").value);const match=i=>!q||norm([i.persona,i.con,i.polo,i.cosa,i.contratto].join(" ")).includes(q);
@@ -456,7 +471,7 @@ function trascina(ev,p,card){
  const pos=()=>{g.style.left=(x-dx)+"px";g.style.top=(y-dy)+"px";g.style.display="none";const t=document.elementFromPoint(x,y);g.style.display="";const c=t&&t.closest(".col");
   if(c!==meta){meta&&meta.classList.remove("drop");meta=c;meta&&meta.classList.add("drop")}};
  const org=card.closest(".org");
- const giro=()=>{if(!vivo)return;if(y<70)scrollBy(0,-14);else if(y>innerHeight-70)scrollBy(0,14);
+ const giro=()=>{if(!vivo)return;const pg=$("#pagina");if(y<pg.getBoundingClientRect().top+50)pg.scrollBy(0,-14);else if(y>pg.getBoundingClientRect().bottom-50)pg.scrollBy(0,14);
   if(org){const tel=innerWidth<700;
    if(tel){ // telefono: tenendo la persona sul bordo si passa alla colonna accanto
     const bordo=x<40?-1:x>innerWidth-40?1:0;const ora=performance.now();
@@ -558,6 +573,17 @@ $("#csv").onclick=()=>{const c=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v
  const rows=[["Segnata il","Persona","Polo/UT","Richiesta","Contratto","Scadenza","Ora","Stato"],...vivi(items).sort((a,b)=>a.creata-b.creata).map(i=>[new Date(i.creata).toLocaleString("it-IT"),i.persona,i.polo,i.cosa,i.contratto,fmt(i.scadenza),i.ora,i.fatta?"Fatta":"Aperta"])];
  scarica("richieste.csv","﻿"+rows.map(r=>r.map(c).join(";")).join("\r\n"),"text/csv;charset=utf-8")};
 
+// ---------- Due ambienti: sopra il microfono, sotto le pagine (si passa col dito verso l'alto) ----------
+const PAGINE=["Scadenze","Calendario","Poli","Cantieri","Cronologia","Rubrica","Fatte"];
+function vaiAmbiente(n){const a=$("#amb");a.scrollTo({top:n===2?$("#amb2").offsetTop:0,behavior:"smooth"})}
+function vaiPagina(n,dir){if(tab===n)return;const v=$("#view");const da=PAGINE.indexOf(tab),a=PAGINE.indexOf(n);tab=n;render();$("#pagina").scrollTop=0;
+ v.classList.remove("da-destra","da-sinistra");void v.offsetWidth;v.classList.add((dir||(a>da?1:-1))>0?"da-destra":"da-sinistra")}
+$("#giu").onclick=()=>vaiAmbiente(2);$("#su").onclick=()=>vaiAmbiente(1);
+// scorrendo a destra e a sinistra si cambia pagina (tranne dentro le parti che scorrono già di lato, come le colonne della Rubrica)
+{let x0=0,y0=0,t0=0,ok=false;const pg=$("#pagina");
+ pg.addEventListener("touchstart",e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;t0=Date.now();ok=e.touches.length===1&&!e.target.closest(".org,.org-tabs,input,textarea,select,.modal,.cal-sett,.grigliaSett")},{passive:true});
+ pg.addEventListener("touchend",e=>{if(!ok)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;
+  if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.6&&Date.now()-t0<700){const i=PAGINE.indexOf(tab)+(dx<0?1:-1);if(i>=0&&i<PAGINE.length)vaiPagina(PAGINE[i],dx<0?1:-1)}},{passive:true});}
 // 🔑 e 📊 accanto alla ricerca
 {const cs=$("#search");const riga=el("div",{class:"cercariga"});cs.replaceWith(riga);riga.append(cs,el("button",{id:"bkey",type:"button","aria-label":"Chiavi delle IA",onclick:pannelloChiavi},"🔑"),el("button",{id:"buso",type:"button","aria-label":"Consumi delle IA",onclick:pannelloUso},"📊 "+usoOggi().n))}
 // Link di configurazione: #cfg=... salva chiave e codice in un colpo (utile se il browser cancella i dati alla chiusura)

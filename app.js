@@ -472,8 +472,7 @@ const ICONE={Scadenze:svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/
  Fatte:svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/>')};
 let filtroChi="tutte";
 function render(){
- {const pgx=$("#pagina");if(pgx)pgx.classList.toggle("pany",tab!=="Rubrica")}
- const tp=$("#titpag");if(tp)tp.textContent=tab;
+ const tp=$("#titpag");if(tp)tp.textContent=tab;const pl=$("#pallini");if(pl)pl.innerHTML=PAGINE.map(p=>`<i class="${p===tab?"on":""}"></i>`).join("");
  const og=$("#oggi");if(og)og.textContent=new Date().toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"});
  const nav=$("#nav");nav.replaceChildren(...PAGINE.map(n=>{const b=el("button",{class:n===tab?"sel":"",onclick:()=>vaiPagina(n)});b.innerHTML=ICONE[n]||"";b.append(n);return b}));
  if(!loaded)return;
@@ -677,27 +676,40 @@ $("#csv").onclick=()=>{const c=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v
 
 // ---------- Due ambienti: sopra il microfono, sotto le pagine (si passa col dito verso l'alto) ----------
 const PAGINE=["Scadenze","Calendario","Poli","Cantieri","Magazzino","Cronologia","Rubrica","Fatte"];
-function vaiAmbiente(n){const a=$("#amb");a.scrollTo({top:n===2?$("#amb2").offsetTop:0,behavior:"smooth"})}
+function vaiAmbiente(n){ambiente=n;const a=$("#amb");a.scrollTo({top:n===2?$("#amb2").offsetTop:0,behavior:"smooth"})}
 function vaiPagina(n,dir){if(tab===n)return;const v=$("#view");const da=PAGINE.indexOf(tab),a=PAGINE.indexOf(n);tab=n;render();$("#pagina").scrollTop=0;
  v.classList.remove("da-destra","da-sinistra");void v.offsetWidth;v.classList.add((dir||(a>da?1:-1))>0?"da-destra":"da-sinistra")}
 $("#giu").onclick=()=>vaiAmbiente(2);$("#foto").onclick=scegliFoto;$("#hint").dataset.orig=$("#hint").textContent;$("#su").onclick=()=>vaiAmbiente(1);
-// Gesti con regole precise (anche col pollice e movimenti storti):
-// 1) dopo i primi 14 px si decide la direzione e resta bloccata fino a quando alzi il dito: o su/giù, o destra/sinistra, mai tutte e due;
-// 2) per cambiare pagina il gesto deve essere quasi orizzontale (al massimo circa 30° di inclinazione) e lungo almeno un quarto dello schermo, oppure veloce;
-// 3) mentre si passa da un ambiente all'altro (microfono ↔ pagine) le pagine non cambiano.
-{let x0=0,y0=0,t0=0,asse="",ok=false;const pg=$("#pagina"),amb=$("#amb"),v=$("#view");
- const fermo=()=>Math.abs(amb.scrollTop-$("#amb2").offsetTop)<3;
+// Gesti "blindati": ogni movimento parte solo dalla sua zona.
+// • Microfono → pagine: solo trascinando verso l'alto la maniglia in basso (quella con la freccetta), o toccandola.
+// • Pagine → microfono: solo trascinando verso il basso la barra in alto (freccia e titolo), o toccando la freccia.
+// • Cambio pagina: solo scorrendo a destra/sinistra sulla barra in alto o sulla barra delle pagine in basso.
+// • Nel resto dello schermo su/giù scorre solo il contenuto e destra/sinistra non cambia pagina (le colonne della Rubrica scorrono come prima).
+// • La direzione si blocca dopo i primi 12 px: o verticale o orizzontale, mai tutte e due.
+let ambiente=1;
+{const amb=$("#amb"),v=$("#view"),top2=()=>$("#amb2").offsetTop;
  const torna=()=>{v.style.transition="transform .2s ease-out";v.style.transform="";setTimeout(()=>v.style.transition="",220)};
- pg.addEventListener("touchstart",e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;t0=Date.now();asse="";
-  ok=e.touches.length===1&&fermo()&&!e.target.closest(".org,.org-tabs,input,textarea,select,.modal")},{passive:true});
- pg.addEventListener("touchmove",e=>{if(!ok)return;const t=e.touches[0],dx=t.clientX-x0,dy=t.clientY-y0;
-  if(!asse){if(Math.hypot(dx,dy)<14)return;asse=Math.abs(dx)>Math.abs(dy)*1.7?"x":"y"}
-  if(asse==="x"){if(e.cancelable)e.preventDefault();const i=PAGINE.indexOf(tab)+(dx<0?1:-1);const fine=i<0||i>=PAGINE.length;v.style.transform=`translateX(${dx*(fine?.15:.45)}px)`}},{passive:false});
- const fine=e=>{if(!ok||asse!=="x"){asse="";return}const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0,dt=Date.now()-t0;asse="";
-  const dritto=Math.abs(dy)<=Math.abs(dx)*.58,lungo=Math.abs(dx)>innerWidth*.25||(Math.abs(dx)>60&&dt<300);
-  v.style.transform="";const i=PAGINE.indexOf(tab)+(dx<0?1:-1);
-  if(dritto&&lungo&&i>=0&&i<PAGINE.length)vaiPagina(PAGINE[i],dx<0?1:-1);else torna()};
- pg.addEventListener("touchend",fine,{passive:true});pg.addEventListener("touchcancel",()=>{asse="";torna()},{passive:true});}
+ const zona=(el,cosa)=>{let x0=0,y0=0,t0=0,asse="",attivo=false;
+  el.addEventListener("touchstart",e=>{if(e.touches.length!==1)return;const t=e.touches[0];x0=t.clientX;y0=t.clientY;t0=Date.now();asse="";attivo=true;amb.style.scrollBehavior="auto"},{passive:true});
+  el.addEventListener("touchmove",e=>{if(!attivo)return;const t=e.touches[0],dx=t.clientX-x0,dy=t.clientY-y0;
+   if(!asse){if(Math.hypot(dx,dy)<12)return;asse=Math.abs(dy)>=Math.abs(dx)?"y":"x"}
+   if(e.cancelable)e.preventDefault();
+   if(asse==="y"&&cosa.verticale){const d=cosa.verticale==="su"?Math.max(0,-dy):Math.max(0,dy);amb.scrollTop=cosa.verticale==="su"?Math.min(top2(),d):Math.max(0,top2()-d)}
+   if(asse==="x"&&cosa.pagine){const i=PAGINE.indexOf(tab)+(dx<0?1:-1);v.style.transform=`translateX(${dx*(i<0||i>=PAGINE.length?.15:.45)}px)`}},{passive:false});
+  const fine=e=>{if(!attivo)return;attivo=false;amb.style.scrollBehavior="";const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0,dt=Date.now()-t0;
+   if(asse==="y"&&cosa.verticale){const d=cosa.verticale==="su"?-dy:dy;const va=d>Math.min(140,innerHeight*.18)||(d>40&&dt<280);vaiAmbiente(cosa.verticale==="su"?(va?2:1):(va?1:2))}
+   else if(asse==="x"&&cosa.pagine){v.style.transform="";const i=PAGINE.indexOf(tab)+(dx<0?1:-1);
+    if(Math.abs(dy)<=Math.abs(dx)*.58&&(Math.abs(dx)>innerWidth*.22||(Math.abs(dx)>50&&dt<280))&&i>=0&&i<PAGINE.length)vaiPagina(PAGINE[i],dx<0?1:-1);else torna()}
+   asse=""};
+  el.addEventListener("touchend",fine,{passive:true});el.addEventListener("touchcancel",()=>{attivo=false;asse="";torna();vaiAmbiente(ambiente)},{passive:true})};
+ zona($("#giu"),{verticale:"su"});
+ zona($(".amb2top"),{verticale:"giu",pagine:true});
+ zona($("#nav"),{pagine:true});
+ // PC: rotellina solo sulle maniglie, oppure i tasti Pagina giù / Pagina su
+ $("#giu").addEventListener("wheel",e=>{if(e.deltaY>0){e.preventDefault();vaiAmbiente(2)}},{passive:false});
+ $(".amb2top").addEventListener("wheel",e=>{if(e.deltaY<0){e.preventDefault();vaiAmbiente(1)}},{passive:false});
+ addEventListener("keydown",e=>{if(e.target.closest&&e.target.closest("input,textarea,select"))return;if(e.key==="PageDown"&&ambiente===1){e.preventDefault();vaiAmbiente(2)}else if(e.key==="PageUp"&&ambiente===2&&$("#pagina").scrollTop<5){e.preventDefault();vaiAmbiente(1)}});
+ addEventListener("resize",()=>{amb.scrollTop=ambiente===2?top2():0});}
 // 🔑 e 📊 accanto alla ricerca
 {const cs=$("#search");const riga=el("div",{class:"cercariga"});cs.replaceWith(riga);riga.append(cs,el("button",{id:"bkey",type:"button","aria-label":"Chiavi delle IA",onclick:pannelloChiavi},"🔑"),el("button",{id:"buso",type:"button","aria-label":"Consumi delle IA",onclick:pannelloUso},"📊 "+usoOggi().n))}
 // Link di configurazione: #cfg=... salva chiave e codice in un colpo (utile se il browser cancella i dati alla chiusura)

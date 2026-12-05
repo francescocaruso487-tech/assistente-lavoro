@@ -189,3 +189,14 @@ main#amb::-webkit-scrollbar{display:none}
 .modal.foto{align-items:center;justify-content:center;padding:10px;background:rgba(0,0,0,.85)}
 .modal.foto img{max-width:100%;max-height:92vh;border-radius:12px}
 details.trasc summary{font-size:13px;color:var(--acc);cursor:pointer;margin-top:4px}
+/* Gesti blindati: tra i due ambienti si passa solo dalle maniglie */
+main#amb{overflow-y:hidden;scroll-snap-type:none}
+#giu,.amb2top,#nav{touch-action:none}
+#giu{width:100%;max-width:420px;padding-top:14px;min-height:76px;cursor:pointer;user-select:none}
+#giu::before,.amb2top::after{content:"";display:block;width:44px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 6px}
+.amb2top{position:relative;padding-bottom:10px;cursor:grab;user-select:none}
+.amb2top::after{position:absolute;left:50%;bottom:0;transform:translateX(-50%);margin:0}
+#titpag{flex:1}
+.pallini{display:flex;gap:5px;align-items:center}
+.pallini i{width:6px;height:6px;border-radius:50%;background:var(--line)}
+.pallini i.on{background:var(--acc);width:16px;border-radius:3px}

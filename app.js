@@ -447,20 +447,26 @@ function calendario(v,lista){
  v.append(g,el("p",{class:"note"},el("span",{class:"pt app"})," appuntamento   ",el("span",{class:"pt sca"})," scadenza"));
  const sel=(perGiorno[calSel]||[]).sort((a,b)=>(a.ora||"99").localeCompare(b.ora||"99"));
  v.append(el("h2",{},new Date(calSel+"T12:00").toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"})),sel.length?el("div",{class:"grid"},...sel.map(card)):el("p",{class:"note"},"Niente in questo giorno."))}
-// Selettore a 3 posizioni: chi fa la cosa (Francesco resta sempre il responsabile). Un tocco e si sposta.
-function selettoreChi(i){const att=i.chi||"";const box=el("div",{class:"seg",role:"group","aria-label":"Chi la fa"},el("span",{class:"seg-tit"},"Chi la fa"));
- for(const [v,t] of [["","🙋 Io"],["Romolo","👤 Romolo"],["Assistente","🤖 Assistente"]])box.append(el("button",{type:"button",class:v===att?"on":"","aria-pressed":String(v===att),onclick:()=>{if(v===att)return;
-  const da=att||"me",a=v||"me";safe(()=>save("richieste",{...i,chi:v,assegnata:Date.now(),storia:[...(i.storia||[]),{q:Date.now(),cosa:v==="Assistente"?"affidata all'assistente":v?"affidata a "+v:"ripresa da me",perche:""}].slice(-20)}));
-  bubble(`Spostata: ${i.cosa} · da ${da==="me"?"me":da} a ${a==="me"?"me":a}`+(v==="Assistente"?" (per ora la tengo in lista: le mie funzioni arriveranno dopo)":""))}},t));
- return box}
+// "Chi la fa": un pallino nell'angolo della scheda (🙋 io, 👤 Romolo, 🤖 assistente). Al tocco si apre un mini menu e si sceglie.
+// Francesco resta sempre il responsabile.
+const CHI_ICO={"":"🙋","Romolo":"👤","Assistente":"🤖"},CHI_NOME={"":"Io","Romolo":"Romolo","Assistente":"Assistente"};
+function selettoreChi(i){const att=i.chi||"";const w=el("div",{class:"chiw"});
+ const b=el("button",{type:"button",class:"chib chib-"+(norm(att)||"io"),title:"Chi la fa: "+CHI_NOME[att],"aria-label":"Chi la fa: "+CHI_NOME[att]+". Tocca per cambiare",onclick:e=>{e.stopPropagation();
+  const aperto=w.querySelector(".chim");document.querySelectorAll(".chim").forEach(m=>m.remove());if(aperto)return;
+  const m=el("div",{class:"chim",role:"menu"});
+  for(const v of ["","Romolo","Assistente"])m.append(el("button",{type:"button",class:v===att?"on":"",role:"menuitem",onclick:ev=>{ev.stopPropagation();m.remove();if(v===att)return;
+   safe(()=>save("richieste",{...i,chi:v,assegnata:Date.now(),storia:[...(i.storia||[]),{q:Date.now(),cosa:v==="Assistente"?"affidata all'assistente":v?"affidata a "+v:"ripresa da me",perche:""}].slice(-20)}));
+   status(`Spostata a ${v==="Assistente"?"l'assistente":v||"te"}: ${i.cosa}`)}},el("span",{},CHI_ICO[v]),CHI_NOME[v]));
+  w.append(m);setTimeout(()=>document.addEventListener("click",()=>m.remove(),{once:true}),0)}},CHI_ICO[att]);
+ w.append(b);return w}
 function card(i){
  const cls=i.fatta?"done":i.scadenza&&i.scadenza<today()?"late":i.scadenza===today()?"today":"";
  const app=i.tipo==="appuntamento";const due=i.scadenza?(app?"📅 "+(cls==="today"?"OGGI ":"")+giorno(i.scadenza):(cls==="late"?"SCADUTA ":cls==="today"?"OGGI ":"Entro ")+fmt(i.scadenza))+(i.ora?" "+i.ora:""):"Senza scadenza";
- const c=el("div",{class:"it "+cls+(i.chi?" chi-"+norm(i.chi):"")},el("div",{},i.chi?el("span",{class:"chip chi"},(i.chi==="Romolo"?"👤 ":"🤖 ")+"Affidata a "+i.chi):null,el("strong",{},i.cosa)),
+ const c=el("div",{class:"it "+cls+(i.chi?" chi-"+norm(i.chi):"")},el("div",{},i.chi&&i.fatta?el("span",{class:"chip chi"},(i.chi==="Romolo"?"👤 ":"🤖 ")+(i.chi==="Romolo"?"Fatta da Romolo":"Fatta dall'assistente")):null,el("strong",{},i.cosa)),
   i.avanzamento?el("div",{class:"meta avz"},"A che punto: "+i.avanzamento):null,el("div",{class:"meta"},[i.persona||"Attività mia",i.con&&"con "+i.con,i.polo,i.contratto].filter(Boolean).join(" · ")),el("div",{class:"meta"},`${due} · segnata il ${when(i.creata)}`),
   i.perche?el("div",{class:"meta perche"},"Perché: "+i.perche):null,
   i.storia&&i.storia.length?el("div",{class:"meta perche"},i.storia.slice(-2).map(x=>when(x.q)+": "+x.cosa+(x.perche?" — perché "+x.perche:"")).join(" · ")):null);
- if(!i.fatta)c.append(selettoreChi(i));
+ if(!i.fatta)c.prepend(selettoreChi(i));
  let sure=false;const del=el("button",{onclick:()=>{if(!sure){sure=true;del.textContent="Confermi?";return}safe(()=>remove("richieste",i.id))}},"Elimina");
  c.append(el("div",{class:"row"},el("button",{onclick:()=>safe(()=>save("richieste",{...i,fatta:!i.fatta}))},i.fatta?"Riapri":"Fatta"),el("button",{onclick:()=>{$("#out").replaceChildren(form(i,"Modifica"));vaiAmbiente(1);setTimeout(()=>$("#out").scrollIntoView({block:"nearest"}),350)}},"Modifica"),del));
  return c}

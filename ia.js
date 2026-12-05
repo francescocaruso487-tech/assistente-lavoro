@@ -8,9 +8,9 @@ const FORN = [
  {id:"cohere", nome:"Cohere", icona:"🟤", k:"ckey", url:"https://api.cohere.ai/compatibility/v1", sito:"https://dashboard.cohere.com/api-keys", ph:"Incolla la chiave Cohere (Trial)", limite:"circa 1000 al mese", nota:"Command"},
  {id:"google", nome:"Google Gemini", icona:"🔵", k:"key", sito:"https://aistudio.google.com/apikey", ph:"Inizia con AQ. o AIza", limite:"circa 20 al giorno per modello Flash", nota:"usata per ultima, per risparmiarla"}];
 const GEMINI_MOD = ["gemini-3.6-flash","gemini-3.8-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite","gemini-flash-latest"];
-const GROQ_MOD = ["llama-3.3-70b-versatile","openai/gpt-oss-120b","qwen/qwen3-32b","meta-llama/llama-4-scout-17b-16e-instruct"];
-const SN_MOD = ["gpt-oss-120b","DeepSeek-V3.1","Meta-Llama-3.3-70B-Instruct","Llama-4-Maverick-17B-128E-Instruct"];
-const CO_MOD = ["command-a-03-2025","command-r-plus-08-2024"];
+const GROQ_MOD = ["openai/gpt-oss-120b","llama-3.3-70b-versatile","qwen/qwen3.8-27b","openai/gpt-oss-20b"]; // di riserva: di solito l'elenco si legge online con la chiave
+const SN_MOD = ["gpt-oss-120b","GLM-5.3","MiniMax-M3.1-Flash","gemma-4-31B-it"];
+const CO_MOD = ["command-a-plus-05-2026","command-a-03-2025","command-r-plus-08-2024"];
 const OR_AUTO = "openrouter/free", OR_RISERVA = ["deepseek/deepseek-chat-v3-0324:free","meta-llama/llama-3.3-70b-instruct:free","openai/gpt-oss-120b:free","google/gemma-4-31b-it:free",OR_AUTO];
 const TENTATIVI = 6; // al massimo 6 tentativi per domanda tra le IA gratuite; poi Google
 const iaGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -47,10 +47,25 @@ async function modelliOR(forza) {
 }
 async function modelliDi(f) {
  if (f.id === "openrouter") { const el = await modelliOR().catch(() => ({auto: OR_RISERVA})); const sc = localStorage.getItem(IA_K.omod) || ""; return sc ? [sc, ...el.auto.filter(x => x !== sc)] : el.auto; }
- if (f.id === "groq") return GROQ_MOD;
- if (f.id === "sambanova") return SN_MOD;
- if (f.id === "cohere") return CO_MOD;
+ if (f.id === "groq") return modelliForn(f, GROQ_MOD, [/gpt-oss-120b/i, /qwen/i, /llama-3\.3-70b|llama-4|maverick/i, /kimi|glm|minimax|deepseek|muse/i, /gpt-oss-20b/i]);
+ if (f.id === "sambanova") return modelliForn(f, SN_MOD, [/gpt-oss-120b/i, /deepseek/i, /glm/i, /minimax/i, /qwen/i, /llama/i, /gemma/i]);
+ if (f.id === "cohere") return modelliForn(f, CO_MOD, [/command-a-plus/i, /^command-a-\d/i, /command-a/i, /command-r-plus/i, /command-r/i]).then(l => l.slice(0, 3));
  const sc = localStorage.getItem(IA_K.gmod) || ""; return [...new Set([sc, ...GEMINI_MOD].filter(Boolean))];
+}
+
+// Groq, SambaNova e Cohere: l'elenco dei modelli si legge online con la tua chiave (cambia spesso), un giorno in memoria
+async function modelliForn(f, riserva, pref) {
+ const k = chiave(f), c = iaGet("ass_modelli_" + f.id, null);
+ if (c && c.k === k.slice(-6) && Date.now() - c.t < 864e5 && c.lista.length) return c.lista;
+ try {
+  const url = f.id === "cohere" ? "https://api.cohere.com/v1/models?endpoint=chat&page_size=100" : f.url + "/models";
+  const r = await conTempo(url, {headers: {Authorization: "Bearer " + k}}, 15000); if (!r.ok) throw new Error();
+  const d = await r.json(); const ids = (d.data || d.models || []).map(m => m.id || m.name).filter(Boolean);
+  const pt = x => { const i = pref.findIndex(re => re.test(x)); return i < 0 ? 99 : i; };
+  const lista = ids.filter(x => !/embed|whisper|rerank|guard|tts|audio|image|vision|transcribe|orpheus|playai|compound|-vl|r7b|-instant|(^|[^0-9.])(1|3|7|8)b\b|nightly/i.test(x) && pt(x) < 99).sort((a, b) => pt(a) - pt(b)).slice(0, 5);
+  if (!lista.length) throw new Error();
+  iaPut("ass_modelli_" + f.id, {k: k.slice(-6), t: Date.now(), lista}); return lista;
+ } catch (e) { return riserva; }
 }
 
 // ---------- chiamate ----------
@@ -64,7 +79,7 @@ async function chiamaOAI(f, k, modello, prompt, maxTok) {
  const r = await conTempo(f.url + "/chat/completions", {method: "POST", headers: h, body: JSON.stringify({model: modello, messages: [{role: "user", content: prompt}], temperature: 0.2, max_tokens: maxTok || 4096})}, 60000);
  const d = await r.json().catch(() => ({}));
  contaUso(f.nome, modello, r.status, (d.usage || {}).total_tokens);
- const err = d.error || (((d.choices || [])[0] || {}).error);
+ const err = d.error || (((d.choices || [])[0] || {}).error) || (!r.ok && d.message ? {message: d.message} : null);
  if (!r.ok || err) { const em = err && (err.message || err); const e = new Error(typeof em === "string" ? em : "errore " + r.status); e.stato = r.ok ? +((err || {}).code) || 500 : r.status; throw e; }
  return ((((d.choices || [])[0] || {}).message || {}).content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
 }
@@ -97,7 +112,7 @@ async function chiediIA(prompt, opz = {}) {
     const t = f.id === "google" ? await chiamaGoogle(k, m, prompt) : await chiamaOAI(f, k, m, prompt, opz.maxTok);
     return {json: leggiJSON(t), fornitore: f.nome, modello: m === OR_AUTO ? "scelta di OpenRouter" : m.replace(/:free$/, "")};
    } catch (e) {
-    ultimo = e; errori.push(e.stato); const s = e.stato, msg = e.message || "";
+    ultimo = e; e.modello = m.replace(/:free$/, ""); errori.push(e.stato); const s = e.stato, msg = e.message || "";
     if (s === 401 || (s === 403 && f.id !== "openrouter")) { sk(f.id, Date.now() + 36e5); return null; } // chiave non valida: salto l'IA per un'ora
     if (s === 402) { if (aPagamento(m)) { sk(f.id + ":" + m, Date.now() + 6 * 36e5); continue; } sk(f.id, domaniUTC()); return null; }
     if (s === 429 && f.id === "openrouter" && /per.?day|daily|giorn/i.test(msg)) { sk(f.id, domaniUTC()); return null; }
@@ -114,8 +129,8 @@ async function chiediIA(prompt, opz = {}) {
  };
  for (const f of libere) { const r = await giro(f, TENTATIVI); if (r) return r; if (n >= TENTATIVI) break; }
  if (chiave(google) && !(salta.google > ora) && (!opz.solo || opz.solo === "google")) { n = 0; const r = await giro(google, 3); if (r) return r; }
- const e = new Error("nessuna IA ha risposto"); e.dettaglio = ultimo ? (ultimo.stato ? "errore " + ultimo.stato + " " : "") + String(ultimo.message || "").slice(0, 120) : "";
- e.code = !haIA() ? "nochiave" : errori.length && errori.every(s => s === 401 || s === 403) ? "chiave" : errori.length && errori.every(s => s === 429 || s === 402) ? "limite" : !errori.length ? "limite" : "rete";
+ const e = new Error("nessuna IA ha risposto"); e.dettaglio = ultimo ? (ultimo.modello ? ultimo.modello + ": " : "") + (ultimo.stato ? "errore " + ultimo.stato + " " : "") + String(ultimo.message || "").slice(0, 140) : "";
+ e.code = errori.length && errori.every(s => s === 0) ? "browser" : !haIA() ? "nochiave" : errori.length && errori.every(s => s === 401 || s === 403) ? "chiave" : errori.length && errori.every(s => s === 429 || s === 402) ? "limite" : !errori.length ? "limite" : "rete";
  throw e;
 }
 
@@ -167,10 +182,11 @@ function pannelloChiavi() {
   const v = campi[f.id].value.replace(/\s+/g, "");
   if (!v && !chiave(f)) { out.textContent = "Prima incolla la chiave."; return; }
   if (v) salvaChiave(f, v);
-  const salta = iaGet("ass_ia_skip", {}); for (const k of Object.keys(salta)) if (k === f.id || k.startsWith(f.id + ":")) delete salta[k]; iaPut("ass_ia_skip", salta);
+  const salta = iaGet("ass_ia_skip", {}); for (const k of Object.keys(salta)) if (k === f.id || k.startsWith(f.id + ":")) delete salta[k]; iaPut("ass_ia_skip", salta); localStorage.removeItem("ass_modelli_" + f.id);
   out.textContent = "⏳ Provo…"; const t0 = Date.now();
-  try { const r = await chiediIA('Rispondi solo con questo JSON: {"ok":true}', {solo: f.id, maxTok: 50}); out.textContent = `✅ Funziona: ha risposto ${r.modello} in ${((Date.now() - t0) / 1000).toFixed(1)} s.`; }
-  catch (e) { out.textContent = "❌ " + (e.code === "chiave" ? "Chiave non valida." : e.code === "limite" ? "Richieste finite o occupata: riprova più tardi." : "Non risponde" + (e.dettaglio ? " (" + e.dettaglio + ")" : "") + "."); }
+  try { const r = await chiediIA('Rispondi solo con questo JSON: {"ok":true}', {solo: f.id, maxTok: 1000}); out.textContent = `✅ Funziona: ha risposto ${r.modello} in ${((Date.now() - t0) / 1000).toFixed(1)} s.`; }
+  catch (e) { const det = e.dettaglio ? " Dice: «" + e.dettaglio + "»" : "";
+   out.textContent = "❌ " + (e.code === "chiave" ? "La chiave non viene accettata: ricopiala dal sito (tutta, senza spazi)." : e.code === "limite" ? "Richieste finite o occupata in questo momento: riprova più tardi." : e.code === "browser" ? "Il telefono non riesce a collegarsi a " + f.nome + " (rete o blocco del browser)." : "Non risponde.") + det; }
  };
  const blocchi = FORN.map(f => {
   const i = el("input", {type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "data-lpignore": "true", name: "k" + Math.random().toString(36).slice(2), style: "-webkit-text-security:disc", placeholder: chiave(f) ? "Salvata (" + fineChiave(f) + "): incolla qui solo per cambiarla" : f.ph});

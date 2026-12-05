@@ -8,6 +8,9 @@ const GIST_FILE = "assistente-dati.json";
 let items=[], people=[], cantieri=[], note=[], articoli=[], poliExtra={lista:[],agg:0}, tab="Scadenze", speakOn=localStorage.getItem(K.voce)!=="0", history=[], busy=false, listening=false, loaded=false;
 const conf = k => (localStorage.getItem(k)||"").trim();
 
+// Icone a linea (stile lucide, 1.5): una sola famiglia per tutta l'app, al posto delle emoji.
+const ICO={key:'<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',chart:'<path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/>',camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/>',bot:'<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4H8M2 14h2M20 14h2M15 13v2M9 13v2"/>',cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/>',building:'<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/>',alert:'<path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3"/><path d="M12 9v4M12 17h.01"/>',book:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',note:'<path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5z"/><path d="M15 3v6h6"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>'};
+function ico(n,cl){const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");s.setAttribute("class","ico"+(cl?" "+cl:""));s.setAttribute("aria-hidden","true");s.innerHTML=ICO[n]||"";return s}
 function el(t,a={},...c){const e=document.createElement(t);for(const[k,v]of Object.entries(a)){if(k.startsWith("on"))e[k]=v;else if(k==="class")e.className=v;else e.setAttribute(k,v)}e.append(...c.filter(x=>x!=null&&x!==false));return e}
 const vivi = l => l.filter(x=>!x.eliminata);
 const UT_DI={}; // Poli e UT sono gruppi distinti (contratti diversi): nessuna UT sta dentro un Polo
@@ -174,7 +177,7 @@ async function sincronizza(){
   }
   localStorage.setItem(K.gist,gid);localStorage.setItem(K.sync,Date.now());
   syncMsg("Sincronizzato alle "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}));
- }catch(e){console.error(e);syncMsg(e.status===401?"Sincronizzazione: GitHub dice che il codice non è valido o è scaduto (errore 401). Ricrealo e incollalo in ⚙️.":(e.status===403||e.status===404)?"Sincronizzazione: il codice GitHub non ha il permesso per i Gist (errore "+e.status+"). Ricrealo spuntando \"gist\".":"Sincronizzazione non riuscita ("+(e.status?"errore "+e.status:"rete")+"), riprovo più tardi.")}
+ }catch(e){console.error(e);syncMsg(e.status===401?"Sincronizzazione: GitHub dice che il codice non è valido o è scaduto (errore 401). Ricrealo e incollalo nelle impostazioni.":(e.status===403||e.status===404)?"Sincronizzazione: il codice GitHub non ha il permesso per i Gist (errore "+e.status+"). Ricrealo spuntando \"gist\".":"Sincronizzazione non riuscita ("+(e.status?"errore "+e.status:"rete")+"), riprovo più tardi.")}
  finally{syncing=false;if(ancora)setTimeout(sincronizza,500)}
 }
 
@@ -238,7 +241,7 @@ async function apply(actions,undo,lines){
    if(x.codice)n.codice=String(x.codice).trim();if(x.unita)n.um=String(x.unita).trim();if(x.nome_nuovo)n.nome=String(x.nome_nuovo).trim();
    if(n.qta!==Number(a.qta||0)||!prima)n.mov=[...(a.mov||[]),{q:Date.now(),d:n.qta-Number(a.qta||0),tot:n.qta,perche:String(x.perche||x.note||"").trim()}].slice(-30);
    await save("articoli",n);undo.push(()=>prima?save("articoli",prima):remove("articoli",n.id));
-   lines.push(`Magazzino: ${n.nome} · ${n.qta}${n.um?" "+n.um:""}${isFinite(delta)&&delta?" ("+(delta>0?"+":"")+delta+")":""}${sottoScorta(n)?" · ⚠️ sotto scorta (min "+n.min+")":""}`);continue}
+   lines.push(`Magazzino: ${n.nome} · ${n.qta}${n.um?" "+n.um:""}${isFinite(delta)&&delta?" ("+(delta>0?"+":"")+delta+")":""}${sottoScorta(n)?" · sotto scorta (min "+n.min+")":""}`);continue}
   if(x.tipo==="riapri"){const old=vivi(items).find(i=>i.id===x.id);if(!old)continue;const o={...old,fatta:false,storia:[...(old.storia||[]),{q:Date.now(),cosa:"riaperta",perche:String(x.perche||"")}].slice(-20)};
    await save("richieste",o);undo.push(()=>save("richieste",old));lines.push("Riaperta: "+o.cosa);continue}
   if(x.tipo==="scadenza"||x.tipo==="appuntamento"||!x.tipo){x.tipo_data=x.tipo_data||x.tipo;x.tipo=x.id&&vivi(items).some(i=>i.id===x.id)?"modifica":"nuova"} // Gemini a volte confonde i due "tipo"
@@ -300,14 +303,14 @@ function mostraAnteprime(){const a=$("#anteprime");if(!a)return;a.replaceChildre
 function scegliFoto(){const i=el("input",{type:"file",accept:"image/*",multiple:""});i.onchange=async()=>{for(const f of [...i.files].slice(0,6)){try{fotoInAttesa.push(await comprimi(f))}catch(e){status("Non riesco ad aprire questa foto.")}}mostraAnteprime()};i.click()}
 function vediFoto(src){const ov=el("div",{class:"modal foto",onclick:()=>ov.remove()},el("img",{src,alt:"foto"}));document.body.append(ov)}
 async function miniatureNota(n,box){for(const [k,id] of (n.foto||[]).entries()){let u=(n.mini||[])[k]||"";try{const f=await fotoDb("get",id);if(f&&f.blob)u=URL.createObjectURL(f.blob)}catch(e){}
-  if(u)box.append(el("img",{src:u,alt:"foto",onclick:e=>{e.stopPropagation();vediFoto(u)}}));else box.append(el("span",{class:"meta"},"📷 foto sull'altro dispositivo"))}}
+  if(u)box.append(el("img",{src:u,alt:"foto",onclick:e=>{e.stopPropagation();vediFoto(u)}}));else box.append(el("span",{class:"meta"},"Foto sull'altro dispositivo"))}}
 
 let attesaRete=false;
 async function ask(){
  if(busy)return;
  const foto=fotoInAttesa.slice();const text=$("#text").value.trim()||(foto.length?"(ti mando "+(foto.length>1?foto.length+" foto":"una foto")+": leggila e segna quello che serve)":"");if(!text){status("Dimmi o scrivi qualcosa.");return}
  const out=$("#out");out.replaceChildren();
- if(!haIA()){bubble("Mi manca almeno una chiave delle IA: incollala nel pannello 🔑 e poi premi di nuovo Invia.");pannelloChiavi();return}
+ if(!haIA()){bubble("Mi manca almeno una chiave delle IA: incollala nel pannello Chiavi e poi premi di nuovo Invia.");pannelloChiavi();return}
  if(!navigator.onLine){bubble("Sei senza rete: ho tenuto il testo e lo invio da solo appena torna la connessione.");attesaRete=true;return}
  busy=true;$("#send").disabled=true;$("#text").value="";const bu=bubble(text,true);if(foto.length)bu.prepend(el("div",{class:"miniature"},...foto.map(f=>el("img",{src:f.url,alt:"foto"}))));status("Sto pensando…");zitto();
  const undo=[],lines=[];
@@ -362,7 +365,7 @@ Regole:
   await apply(Array.isArray(r.azioni)?r.azioni:[],undo,lines);
   if(foto.length){fotoInAttesa=[];mostraAnteprime();const ids=[];for(const f of foto){try{await fotoDb("put",{id:f.id,blob:f.blob,creata:Date.now()});ids.push(f.id)}catch(e){console.error(e)}}
    const n={id:newId(),diario:true,foto:ids,mini:foto.map(f=>f.mini),testo:String(r.foto_testo||"").trim().split("\n")[0].slice(0,120)||("Foto del "+when(Date.now())),trascrizione:String(r.foto_testo||"").trim(),richiesta:text,legati:[],ditta:"",contratto:"",polo:"",creata:Date.now()};
-   await save("note",n);undo.push(()=>remove("note",n.id));lines.push(`📷 Foto conservata nello storico${ids.length>1?" ("+ids.length+")":""}`)}
+   await save("note",n);undo.push(()=>remove("note",n.id));lines.push(`Foto conservata nello storico${ids.length>1?" ("+ids.length+")":""}`)}
   const a=String(r.risposta||(lines.length?"Fatto.":"Non ho capito, me lo ripeti?"));
   history.push({utente:text+(r.foto_testo?" [nella foto: "+String(r.foto_testo).slice(0,600)+"]":"")},{assistente:a,registrato:lines});status("");
   const d=bubble([a,...lines].join("\n"));d.append(el("small",{class:"chi"},risp.fornitore+" · "+risp.modello));
@@ -372,7 +375,7 @@ Regole:
   say(a,riapri?()=>{if(!busy&&!listening)apriMic()}:()=>pulisciChat(attesa));if(!speakOn)pulisciChat(attesa)
  }catch(e){console.error(e);$("#text").value=text;
   if(undo.length){bubble(["Ho registrato solo in parte:",...lines].join("\n"));$("#text").value="";status("Controlla l'elenco.")}
-  else{status("");pulisciChat(30000);bubble(e.code==="chiave"?"Le chiavi delle IA non vengono accettate"+(e.dettaglio?" ("+e.dettaglio+")":"")+". Controllale nel pannello 🔑 con 🧪 Prova. Il testo è rimasto qui sotto.":e.code==="limite"?"Tutte le IA hanno finito per ora le richieste gratuite o sono occupate. Il testo è rimasto qui sotto: riprova tra qualche minuto, oppure aggiungi un'altra chiave nel pannello 🔑.":"Nessuna IA mi ha risposto adesso"+(e.dettaglio?" ("+e.dettaglio+")":"")+". Il testo è rimasto qui sotto: premi Invia per riprovare.")}}
+  else{status("");pulisciChat(30000);bubble(e.code==="chiave"?"Le chiavi delle IA non vengono accettate"+(e.dettaglio?" ("+e.dettaglio+")":"")+". Controllale nel pannello Chiavi con Prova. Il testo è rimasto qui sotto.":e.code==="limite"?"Tutte le IA hanno finito per ora le richieste gratuite o sono occupate. Il testo è rimasto qui sotto: riprova tra qualche minuto, oppure aggiungi un'altra chiave nel pannello Chiavi.":"Nessuna IA mi ha risposto adesso"+(e.dettaglio?" ("+e.dettaglio+")":"")+". Il testo è rimasto qui sotto: premi Invia per riprovare.")}}
  finally{busy=false;$("#send").disabled=false}}
 
 // ---------- Viste ----------
@@ -385,7 +388,7 @@ function vistaCantieri(v,q,tutte){
   const aperte=tutte.filter(i=>!i.fatta&&i.contratto===c.nome).length;
   const st=statoContratto(c);
   return el("div",{class:"it"+(st.startsWith("SCADUTO")?" late":/scade/.test(st)?" today":"")},el("strong",{},c.nome),el("div",{class:"meta"},[c.tipo,c.attivita,c.contratto&&"n. "+c.contratto,aperte+" aperte"].filter(Boolean).join(" · ")),
-   (st||importoAttuale(c))?el("div",{class:"meta"},[c.inizio&&"dal "+fmt(c.inizio),st,importoAttuale(c)&&euro(importoAttuale(c)),(c.rinnovi||[]).length&&(c.rinnovi.length+(c.rinnovi.length>1?" rinnovi":" rinnovo"))].filter(Boolean).join(" · ")):null,c.note?el("div",{class:"meta"},c.note):null,...(()=>{const g=collegamentiCantiere(c);return [g.persone.length?el("div",{class:"meta"},"Persone: "+g.persone.slice(0,5).join(", ")):null,...ultime(g.note,2).map(n=>el("div",{class:"meta perche"},"📝 "+n.testo+(n.perche?" — perché "+n.perche:"")))]})(),
+   (st||importoAttuale(c))?el("div",{class:"meta"},[c.inizio&&"dal "+fmt(c.inizio),st,importoAttuale(c)&&euro(importoAttuale(c)),(c.rinnovi||[]).length&&(c.rinnovi.length+(c.rinnovi.length>1?" rinnovi":" rinnovo"))].filter(Boolean).join(" · ")):null,c.note?el("div",{class:"meta"},c.note):null,...(()=>{const g=collegamentiCantiere(c);return [g.persone.length?el("div",{class:"meta"},"Persone: "+g.persone.slice(0,5).join(", ")):null,...ultime(g.note,2).map(n=>el("div",{class:"meta perche"},n.testo+(n.perche?" — perché "+n.perche:"")))]})(),
    el("div",{class:"row"},el("button",{onclick:()=>{$("#search").value=c.nome;tab="Cronologia";render()}},"Richieste"),el("button",{onclick:()=>formCantiere(c)},"Modifica")))})))))}
 function vistaMagazzino(v,q){
  const l=vivi(articoli).filter(a=>!q||norm([a.nome,a.codice,...(a.alias||[])].join(" ")).includes(q)).sort((a,b)=>(sottoScorta(b)-sottoScorta(a))||a.nome.localeCompare(b.nome));
@@ -395,7 +398,7 @@ function vistaMagazzino(v,q){
  if(!l.length)return v.append(el("p",{class:"note"},q?"Nessun articolo trovato.":"Nessun articolo ancora: aggiungili a voce man mano che li usi."));
  const passo=async(a,d)=>{const n={...a,qta:Number(a.qta||0)+d,mov:[...(a.mov||[]),{q:Date.now(),d,tot:Number(a.qta||0)+d,perche:"a mano"}].slice(-30)};await safe(()=>save("articoli",n))};
  v.append(el("div",{class:"grid"},...l.map(a=>el("div",{class:"it art"+(sottoScorta(a)?" late":"")},
-  el("div",{class:"artrow"},el("div",{class:"nm",onclick:()=>formArticolo(a)},el("strong",{},a.nome),el("div",{class:"meta"},[a.codice,a.min!==""&&a.min!=null&&"minimo "+a.min,sottoScorta(a)&&"⚠️ da riordinare"].filter(Boolean).join(" · ")||"Tocca per i dettagli")),
+  el("div",{class:"artrow"},el("div",{class:"nm",onclick:()=>formArticolo(a)},el("strong",{},a.nome),el("div",{class:"meta"},[a.codice,a.min!==""&&a.min!=null&&"minimo "+a.min,sottoScorta(a)&&"da riordinare"].filter(Boolean).join(" · ")||"Tocca per i dettagli")),
    el("div",{class:"qta"},el("button",{onclick:()=>passo(a,-1),"aria-label":"Togli uno"},"−"),el("b",{},String(a.qta||0)+(a.um?" "+a.um:"")),el("button",{onclick:()=>passo(a,1),"aria-label":"Aggiungi uno"},"+")))))))}
 function formArticolo(a){
  const ov=el("div",{class:"modal",onclick:e=>{if(e.target===ov)ov.remove()}});
@@ -449,20 +452,20 @@ function calendario(v,lista){
  v.append(el("h2",{},new Date(calSel+"T12:00").toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"})),sel.length?el("div",{class:"grid"},...sel.map(card)):el("p",{class:"note"},"Niente in questo giorno."))}
 // "Chi la fa": un pallino nell'angolo della scheda (🙋 io, 👤 Romolo, 🤖 assistente). Al tocco si apre un mini menu e si sceglie.
 // Francesco resta sempre il responsabile.
-const CHI_ICO={"":"🙋","Romolo":"👤","Assistente":"🤖"},CHI_NOME={"":"Io","Romolo":"Romolo","Assistente":"Assistente"};
+const CHI_ICO={"":()=>"F","Romolo":()=>"R","Assistente":()=>ico("bot")},CHI_NOME={"":"Io","Romolo":"Romolo","Assistente":"Assistente"};
 function selettoreChi(i){const att=i.chi||"";const w=el("div",{class:"chiw"});
  const b=el("button",{type:"button",class:"chib chib-"+(norm(att)||"io"),title:"Chi la fa: "+CHI_NOME[att],"aria-label":"Chi la fa: "+CHI_NOME[att]+". Tocca per cambiare",onclick:e=>{e.stopPropagation();
   const aperto=w.querySelector(".chim");document.querySelectorAll(".chim").forEach(m=>m.remove());if(aperto)return;
   const m=el("div",{class:"chim",role:"menu"});
   for(const v of ["","Romolo","Assistente"])m.append(el("button",{type:"button",class:v===att?"on":"",role:"menuitem",onclick:ev=>{ev.stopPropagation();m.remove();if(v===att)return;
    safe(()=>save("richieste",{...i,chi:v,assegnata:Date.now(),storia:[...(i.storia||[]),{q:Date.now(),cosa:v==="Assistente"?"affidata all'assistente":v?"affidata a "+v:"ripresa da me",perche:""}].slice(-20)}));
-   status(`Spostata a ${v==="Assistente"?"l'assistente":v||"te"}: ${i.cosa}`)}},el("span",{},CHI_ICO[v]),CHI_NOME[v]));
-  w.append(m);setTimeout(()=>document.addEventListener("click",()=>m.remove(),{once:true}),0)}},CHI_ICO[att]);
+   status(`Spostata a ${v==="Assistente"?"l'assistente":v||"te"}: ${i.cosa}`)}},el("span",{class:"chiav chib-"+(norm(v)||"io")},CHI_ICO[v]()),CHI_NOME[v]));
+  w.append(m);setTimeout(()=>document.addEventListener("click",()=>m.remove(),{once:true}),0)}},CHI_ICO[att]());
  w.append(b);return w}
 function card(i){
  const cls=i.fatta?"done":i.scadenza&&i.scadenza<today()?"late":i.scadenza===today()?"today":"";
- const app=i.tipo==="appuntamento";const due=i.scadenza?(app?"📅 "+(cls==="today"?"OGGI ":"")+giorno(i.scadenza):(cls==="late"?"SCADUTA ":cls==="today"?"OGGI ":"Entro ")+fmt(i.scadenza))+(i.ora?" "+i.ora:""):"Senza scadenza";
- const c=el("div",{class:"it "+cls+(i.chi?" chi-"+norm(i.chi):"")},el("div",{},i.chi&&i.fatta?el("span",{class:"chip chi"},(i.chi==="Romolo"?"👤 ":"🤖 ")+(i.chi==="Romolo"?"Fatta da Romolo":"Fatta dall'assistente")):null,el("strong",{},i.cosa)),
+ const app=i.tipo==="appuntamento";const due=i.scadenza?(app?(cls==="today"?"Oggi, ":"")+giorno(i.scadenza):(cls==="late"?"Scaduta il ":cls==="today"?"Oggi, ":"Entro il ")+fmt(i.scadenza))+(i.ora?" "+i.ora:""):"Senza scadenza";
+ const c=el("div",{class:"it "+cls+(i.chi?" chi-"+norm(i.chi):"")},el("div",{},i.chi&&i.fatta?el("span",{class:"chip chi"},i.chi==="Romolo"?"Fatta da Romolo":"Fatta dall'assistente"):null,el("strong",{},i.cosa)),
   i.avanzamento?el("div",{class:"meta avz"},"A che punto: "+i.avanzamento):null,el("div",{class:"meta"},[i.persona||"Attività mia",i.con&&"con "+i.con,i.polo,i.contratto].filter(Boolean).join(" · ")),el("div",{class:"meta"},`${due} · segnata il ${when(i.creata)}`),
   i.perche?el("div",{class:"meta perche"},"Perché: "+i.perche):null,
   i.storia&&i.storia.length?el("div",{class:"meta perche"},i.storia.slice(-2).map(x=>when(x.q)+": "+x.cosa+(x.perche?" — perché "+x.perche:"")).join(" · ")):null);
@@ -471,7 +474,7 @@ function card(i){
  c.append(el("div",{class:"row"},el("button",{onclick:()=>safe(()=>save("richieste",{...i,fatta:!i.fatta}))},i.fatta?"Riapri":"Fatta"),el("button",{onclick:()=>{$("#out").replaceChildren(form(i,"Modifica"));vaiAmbiente(1);setTimeout(()=>{const cv=$("#conv");cv.scrollTo({top:$("#out").offsetTop-cv.offsetTop-8,behavior:"smooth"})},350)}},"Modifica"),del));
  return c}
 function cardNota(n){const chi=[...(n.legati||[]),n.ditta,n.contratto,n.polo].filter(Boolean).join(" · ");
- const c=el("div",{class:"it nota"},el("div",{},el("strong",{},(n.foto&&n.foto.length?"📷 ":n.diario?"📔 ":"📝 ")+n.testo)),
+ const c=el("div",{class:"it nota"},el("div",{},el("strong",{class:"conico"},ico(n.foto&&n.foto.length?"camera":n.diario?"book":"note"),n.testo)),
   n.foto&&n.foto.length?(()=>{const b=el("div",{class:"miniature"});miniatureNota(n,b);return b})():null,
   n.trascrizione?el("details",{class:"trasc"},el("summary",{},"Cosa c'è scritto"),el("div",{class:"meta",style:"white-space:pre-wrap"},n.trascrizione)):null,n.perche?el("div",{class:"meta perche"},"Perché: "+n.perche):null,el("div",{class:"meta"},[chi,"il "+when(n.creata)].filter(Boolean).join(" · ")));
  let sure=false;const del=el("button",{onclick:()=>{if(!sure){sure=true;del.textContent="Confermi?";return}safe(()=>remove("note",n.id))}},"Elimina");c.append(el("div",{class:"row"},del));return c}
@@ -498,12 +501,12 @@ function render(){
  if(tab==="Magazzino")return vistaMagazzino(v,q);
  if(tab==="Scadenze"){if(!open.length)return empty("Nessuna richiesta aperta.");
   const quante=f=>open.filter(i=>f==="tutte"||(f==="mie"?!i.chi:i.chi===f)).length;
-  v.append(el("div",{class:"filtri"},...[["tutte","Tutte"],["mie","Le faccio io"],["Romolo","👤 Romolo"],["Assistente","🤖 Assistente"]].map(([f,t])=>el("button",{class:filtroChi===f?"on":"",onclick:()=>{filtroChi=f;render()}},`${t} ${quante(f)}`))));
+  v.append(el("div",{class:"filtri"},...[["tutte","Tutte"],["mie","Le faccio io"],["Romolo","Romolo"],["Assistente","Assistente"]].map(([f,t])=>el("button",{class:filtroChi===f?"on":"",onclick:()=>{filtroChi=f;render()}},`${t} ${quante(f)}`))));
   const l=open.filter(i=>filtroChi==="tutte"||(filtroChi==="mie"?!i.chi:i.chi===filtroChi));
   if(!l.length)return empty(filtroChi==="Romolo"?"Niente affidato a Romolo. Di' per esempio: «Romolo deve fare il POS per via Europa a Caivano».":filtroChi==="Assistente"?"Niente affidato all'assistente.":"Niente qui.");
   v.append(el("h2",{},`${l.length} aperte, prima le più urgenti`),el("div",{class:"grid"},...l.sort((a,b)=>key(a).localeCompare(key(b))).map(card)))}
  else if(tab==="Poli"){v.append(el("div",{class:"grid"},...soloPoli().map(p=>{const l=open.filter(i=>poloDi(i.polo)===p).sort((a,b)=>a.creata-b.creata);const ut=utDi(p);
-  const ctr=contrattiDi(p);return el("div",{},el("h2",{},`${p} (${l.length})`),...ctr.map(c=>el("div",{class:"meta ctr"+(statoContratto(c).startsWith("SCADUTO")?" late":/scade/.test(statoContratto(c))?" today":"")},"📄 "+[c.contratto?"n. "+c.contratto:c.nome,c.attivita,statoContratto(c)].filter(Boolean).join(" · "))),...(ut.length?[...l.filter(i=>i.polo===p).map(card),...ut.flatMap(u=>{const lu=l.filter(i=>i.polo===u);return lu.length?[el("div",{class:"tit"},u),...lu.map(card)]:[]})]:l.map(card)))}),...(()=>{const l=open.filter(i=>!i.polo).sort((a,b)=>key(a).localeCompare(key(b)));return l.length?[el("div",{},el("h2",{},`Altre imprese e senza Polo/UT (${l.length})`),...l.map(card))]:[]})()))}
+  const ctr=contrattiDi(p);return el("div",{},el("h2",{},p,el("span",{class:"conta"},String(l.length))),...ctr.map(c=>el("div",{class:"meta ctr"+(statoContratto(c).startsWith("SCADUTO")?" late":/scade/.test(statoContratto(c))?" today":"")},[c.contratto?"n. "+c.contratto:c.nome,c.attivita,statoContratto(c)].filter(Boolean).join(" · "))),...(ut.length?[...l.filter(i=>i.polo===p).map(card),...ut.flatMap(u=>{const lu=l.filter(i=>i.polo===u);return lu.length?[el("div",{class:"tit"},u),...lu.map(card)]:[]})]:l.map(card)))}),...(()=>{const l=open.filter(i=>!i.polo).sort((a,b)=>key(a).localeCompare(key(b)));return l.length?[el("div",{},el("h2",{},`Altre imprese e senza Polo/UT (${l.length})`),...l.map(card))]:[]})()))}
  else if(tab==="Cronologia"||tab==="Fatte"){const l=tutte.filter(i=>match(i)&&(tab==="Cronologia"||i.fatta));
   const nt=tab==="Cronologia"?vivi(note).filter(n=>!q||norm([n.testo,n.perche,...(n.legati||[]),n.ditta,n.contratto,n.polo].join(" ")).includes(q)):[];
   const tutto=[...l.map(i=>({t:i.creata,e:card(i)})),...nt.map(n=>({t:n.creata,e:cardNota(n)}))].sort((a,b)=>b.t-a.t);
@@ -550,7 +553,7 @@ function perSocieta(g,ruoli,polo,tutte){
  const soc=x=>x.azienda||x.nome;const nomi=[...new Set(g.map(soc))].sort((a,b)=>a.localeCompare(b));const out=[];
  for(const n of nomi){const del=g.filter(x=>soc(x)===n);const ditta=del.find(x=>senzaAccenti(x.nome)===senzaAccenti(n));const persone=del.filter(x=>x!==ditta);
   if(!persone.length&&ditta){out.push(riga(ditta,polo,tutte));continue}
-  out.push(el("div",{class:"soc",onclick:()=>ditta&&scheda(ditta)},"🏢 "+n));out.push(...persone.map(x=>riga(x,polo,tutte)))}
+  out.push(el("div",{class:"soc",onclick:()=>ditta&&scheda(ditta)},n));out.push(...persone.map(x=>riga(x,polo,tutte)))}
  return out}
 function riga(x,polo,tutte){
  const altri=poliDi(x).filter(p=>poloDi(p)!==polo);const suUT=poliDi(x).filter(p=>UT_DI[p]&&UT_DI[p]===polo);const aperte=tutte.filter(i=>!i.fatta&&(norm(i.persona)===norm(x.nome)||norm(i.con).includes(norm(x.nome)))).length;
@@ -628,7 +631,7 @@ function impostazioni(){
  const inp=(k,ph)=>{const i=el("input",{type:"text",placeholder:ph,autocomplete:"off",autocapitalize:"off",spellcheck:"false","data-lpignore":"true",name:"x"+Math.random().toString(36).slice(2),style:"-webkit-text-security:disc"});i.value=conf(k);i.dataset.orig=i.value;return i};
  const tok=inp(K.tok,"Facoltativo: codice GitHub (ghp_…)");
  const f=el("form",{class:"box",autocomplete:"off"},el("strong",{},"Impostazioni"),
-  el("div",{class:"row"},el("button",{type:"button",onclick:()=>{s.hidden=true;pannelloChiavi()}},"🔑 Chiavi delle IA"),el("button",{type:"button",onclick:()=>{s.hidden=true;pannelloUso()}},"📊 Consumi")),
+  el("div",{class:"row"},el("button",{type:"button",onclick:()=>{s.hidden=true;pannelloChiavi()}},"Chiavi delle IA"),el("button",{type:"button",onclick:()=>{s.hidden=true;pannelloUso()}},"Consumi")),
   el("small",{},"Gemini, OpenRouter, Groq, SambaNova e Cohere: le chiavi restano solo su questo dispositivo."),
   el("label",{},"Sincronizzazione telefono/PC",tok),el("small",{},"Con un codice GitHub che può solo gestire i Gist, i dati restano uguali su tutti i dispositivi. Usa lo stesso codice su telefono e PC."),
   el("div",{class:"row"},el("button",{class:"pri",type:"submit"},"Salva"),el("button",{type:"button",onclick:()=>s.hidden=true},"Chiudi")),
@@ -724,7 +727,7 @@ let ambiente=1;
  addEventListener("keydown",e=>{if(e.target.closest&&e.target.closest("input,textarea,select"))return;if(e.key==="PageDown"&&ambiente===1){e.preventDefault();vaiAmbiente(2)}else if(e.key==="PageUp"&&ambiente===2&&$("#pagina").scrollTop<5){e.preventDefault();vaiAmbiente(1)}});
  addEventListener("resize",()=>{amb.scrollTop=ambiente===2?top2():0});}
 // 🔑 e 📊 accanto alla ricerca
-{const cs=$("#search");const riga=el("div",{class:"cercariga"});cs.replaceWith(riga);riga.append(cs,el("button",{id:"bkey",type:"button","aria-label":"Chiavi delle IA",onclick:pannelloChiavi},"🔑"),el("button",{id:"buso",type:"button","aria-label":"Consumi delle IA",onclick:pannelloUso},"📊 "+usoOggi().n))}
+{const cs=$("#search");const riga=el("div",{class:"cercariga"});cs.replaceWith(riga);riga.append(cs,el("button",{id:"bkey",type:"button","aria-label":"Chiavi delle IA",onclick:pannelloChiavi},ico("key")),el("button",{id:"buso",type:"button","aria-label":"Consumi delle IA",onclick:pannelloUso},ico("chart"),el("span",{},String(usoOggi().n))))}
 // Link di configurazione: #cfg=... salva chiave e codice in un colpo (utile se il browser cancella i dati alla chiusura)
 try{const m=location.hash.match(/cfg=([^&]+)/);if(m){const c=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
  if(c.k)localStorage.setItem(K.key,c.k);if(c.t){if(c.t!==conf(K.tok))localStorage.removeItem(K.gist);localStorage.setItem(K.tok,c.t)}if(c.m)localStorage.setItem(K.model,c.m);for(const [x,k] of [["o",IA_K.okey],["g",IA_K.gkey],["s",IA_K.skey],["c",IA_K.ckey]])if(c[x])localStorage.setItem(k,c[x]);
@@ -743,7 +746,7 @@ try{const m=location.hash.match(/rubrica=([^&]+)/);if(m){const lista=JSON.parse(
  const r=importaPersone(pers);salvaLocale();tab="Rubrica";setTimeout(()=>{status(`Rubrica caricata: ${r.nuove} contatti nuovi, ${r.aggiornate} completati.`);pianificaSync()},500);
  window.history.replaceState(null,"",location.pathname+location.search)}}catch(e){console.error(e)}
 loaded=true;render();microfono();
-if(!haIA()){status("Primo avvio: tocca 🔑 accanto alla ricerca e incolla almeno una chiave delle IA.");pannelloChiavi()}
+if(!haIA()){status("Primo avvio: tocca la chiave accanto alla ricerca e incolla almeno una chiave delle IA.");pannelloChiavi()}
 if(conf(K.tok))sincronizza();
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")sincronizza()});
 window.addEventListener("online",()=>{sincronizza();if(attesaRete&&$("#text").value.trim()){attesaRete=false;ask()}});window.addEventListener("focus",sincronizza);

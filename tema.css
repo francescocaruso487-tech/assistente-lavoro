@@ -221,3 +221,56 @@ main#amb{overflow-y:hidden;scroll-snap-type:none}
 #conv:has(#chat:empty):has(#out:empty){background:transparent}
 #conv:has(#chat:empty):has(#out:empty)::before{content:"Qui scorre la conversazione";display:block;text-align:center;color:var(--mut);opacity:.55;font-size:13px;margin-top:22px}
 #amb1:has(#settings:not([hidden])) #conv{min-height:0;flex:0 0 auto}
+
+/* ===== Ripassata grafica (regole unslop, di Damir Sokolovsky, CC BY 4.0) =====
+   Direzione: assistente da ufficio tecnico gas. Carattere: pratico, ordinato, calmo.
+   Un solo elemento forte (il pulsante Parla), tutto il resto quieto: neutri, un accento blu, icone a linea, misure su griglia di 4px. */
+:root{--r:20px;--r2:12px;--ink:#171717;--mut:#6b6b73;--line:rgba(23,23,23,.08);--bg:#f4f4f6}
+@media(prefers-color-scheme:dark){:root{--bg:#0f0f10;--card:#19191b;--ink:#ededed;--mut:#9a9aa1;--line:rgba(237,237,237,.08)}}
+body{letter-spacing:0}
+.ico{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;vertical-align:-4px}
+/* Tipografia: gerarchia con dimensione e colore, pesi 400-600, niente maiuscolo spaziato */
+header h1{font-size:28px;font-weight:600;letter-spacing:-.01em}
+#titpag{font-size:24px;font-weight:600}
+h2{font-size:16px;font-weight:600;margin:24px 4px 8px}
+.tit,.sez .tit{text-transform:none;letter-spacing:0;font-size:13px;font-weight:500}
+.soc{font-weight:600}
+button{font-weight:500}
+.it strong{font-size:16px;font-weight:600}
+.meta{font-size:13px;color:var(--mut)}
+nav#nav button{font-weight:500}
+/* Pulsante Parla: pieno, senza sfumature né alone colorato; resta l'unico elemento forte */
+#mic{background:var(--acc);box-shadow:0 0 0 10px color-mix(in srgb,var(--acc) 12%,transparent)}
+#mic.on{background:var(--bad);box-shadow:0 0 0 12px color-mix(in srgb,var(--bad) 16%,transparent)}
+#giu{animation:none}
+#opt{width:44px;height:44px}
+#opt svg{width:20px;height:20px}
+/* Schede: angoli annidati, comandi più bassi e quieti */
+.grid{gap:12px}
+.it{padding:16px}
+.it .row{gap:8px;margin-top:12px}
+.it .row button{min-height:36px;padding:6px 8px;font-size:14px;border-radius:10px}
+.it .row button:last-child{color:var(--mut)}
+.it::before{width:4px;top:16px;bottom:16px}
+#chat>div{border-radius:18px}
+#chat>.me{border-bottom-right-radius:6px}#chat>div:not(.me){border-bottom-left-radius:6px}
+/* Barra ricerca: icone a linea, stesso colore del testo secondario */
+.cercariga button{display:flex;align-items:center;gap:6px;min-height:44px;padding:8px 12px;color:var(--mut);font-size:14px;font-variant-numeric:tabular-nums}
+.filtri button{font-size:13px;padding:8px 12px;min-height:36px}
+.filtri button.on{font-weight:500}
+#foto{display:flex;align-items:center;justify-content:center;gap:6px}
+.conico{display:flex;align-items:center;gap:8px}.conico .ico{color:var(--mut)}
+/* "Chi la fa": iniziale nel pallino (F = io, R = Romolo, icona = assistente) */
+.chib,.chiav{font-size:13px;font-weight:600;color:var(--mut)}
+.chib .ico{width:16px;height:16px}
+.chib-romolo{color:#b45309}.chib-assistente{color:var(--acc)}
+.chiav{width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--bg);border:1.5px solid transparent}
+.chiav.chib-romolo{border-color:#f59e0b}.chiav.chib-assistente{border-color:var(--acc)}
+.chiav .ico{width:14px;height:14px}
+.chim button span{font-size:13px}
+.chim button.on{font-weight:600}
+@media(prefers-color-scheme:dark){.chib-romolo{color:#f5b25a}}
+.grid>.it,.grid>div>.it{margin-bottom:0}
+.grid>div>.it+.it{margin-top:12px}
+h2 .conta{margin-left:8px;font-size:13px;font-weight:400;color:var(--mut);font-variant-numeric:tabular-nums}
+.org h3{background:var(--bg);color:var(--ink);font-weight:600;border-radius:12px;padding:8px;font-size:15px}

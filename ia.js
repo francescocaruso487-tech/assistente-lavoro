@@ -2,11 +2,11 @@
 // Le chiavi restano SOLO in questo dispositivo (localStorage): non vanno mai su GitHub né nel Gist.
 const IA_K = {key:"ass_gemini_key", okey:"ass_or_key", gkey:"ass_groq_key", skey:"ass_sn_key", ckey:"ass_co_key", omod:"ass_or_scelto", gmod:"ass_model"};
 const FORN = [
- {id:"openrouter", nome:"OpenRouter", icona:"🟣", k:"okey", url:"https://openrouter.ai/api/v1", sito:"https://openrouter.ai/keys", ph:"Inizia con sk-or-", limite:"50 richieste al giorno (1000 dopo una ricarica di 10 $)", nota:"tanti modelli gratuiti, cambiano spesso"},
- {id:"groq", nome:"Groq", icona:"🟠", k:"gkey", url:"https://api.groq.com/openai/v1", sito:"https://console.groq.com/keys", ph:"Inizia con gsk_", limite:"circa 1000 al giorno per modello", nota:"velocissima"},
- {id:"sambanova", nome:"SambaNova", icona:"🟢", k:"skey", url:"https://api.sambanova.ai/v1", sito:"https://cloud.sambanova.ai/apis", ph:"Incolla la chiave SambaNova", limite:"circa 20 al giorno per modello", nota:"gpt-oss, DeepSeek, Llama"},
- {id:"cohere", nome:"Cohere", icona:"🟤", k:"ckey", url:"https://api.cohere.ai/compatibility/v1", sito:"https://dashboard.cohere.com/api-keys", ph:"Incolla la chiave Cohere (Trial)", limite:"circa 1000 al mese", nota:"Command"},
- {id:"google", nome:"Google Gemini", icona:"🔵", k:"key", sito:"https://aistudio.google.com/apikey", ph:"Inizia con AQ. o AIza", limite:"circa 20 al giorno per modello Flash", nota:"usata per ultima, per risparmiarla"}];
+ {id:"openrouter", nome:"OpenRouter", k:"okey", url:"https://openrouter.ai/api/v1", sito:"https://openrouter.ai/keys", ph:"Inizia con sk-or-", limite:"50 richieste al giorno (1000 dopo una ricarica di 10 $)", nota:"tanti modelli gratuiti, cambiano spesso"},
+ {id:"groq", nome:"Groq", k:"gkey", url:"https://api.groq.com/openai/v1", sito:"https://console.groq.com/keys", ph:"Inizia con gsk_", limite:"circa 1000 al giorno per modello", nota:"velocissima"},
+ {id:"sambanova", nome:"SambaNova", k:"skey", url:"https://api.sambanova.ai/v1", sito:"https://cloud.sambanova.ai/apis", ph:"Incolla la chiave SambaNova", limite:"circa 20 al giorno per modello", nota:"gpt-oss, DeepSeek, Llama"},
+ {id:"cohere", nome:"Cohere", k:"ckey", url:"https://api.cohere.ai/compatibility/v1", sito:"https://dashboard.cohere.com/api-keys", ph:"Incolla la chiave Cohere (Trial)", limite:"circa 1000 al mese", nota:"Command"},
+ {id:"google", nome:"Google Gemini", k:"key", sito:"https://aistudio.google.com/apikey", ph:"Inizia con AQ. o AIza", limite:"circa 20 al giorno per modello Flash", nota:"usata per ultima, per risparmiarla"}];
 const GEMINI_MOD = ["gemini-3.6-flash","gemini-3.8-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite","gemini-flash-latest"];
 const GROQ_MOD = ["openai/gpt-oss-120b","llama-3.3-70b-versatile","qwen/qwen3.8-27b","openai/gpt-oss-20b"]; // di riserva: di solito l'elenco si legge online con la chiave
 const SN_MOD = ["gpt-oss-120b","GLM-5.3","MiniMax-M3.1-Flash","gemma-4-31B-it"];
@@ -148,7 +148,7 @@ function contaUso(forn, modello, stato, tok) {
  const st = iaGet("ass_ia_uso", {}), g = (st[giornoK(new Date())] = st[giornoK(new Date())] || {}), x = (g[forn] = g[forn] || [0, 0, 0]);
  x[0]++; x[1] += +tok || 0; if (stato === 429) x[2]++;
  const ks = Object.keys(st).sort(); while (ks.length > 100) delete st[ks.shift()];
- iaPut("ass_ia_uso", st); const b = document.getElementById("buso"); if (b) b.textContent = "📊 " + usoOggi().n;
+ iaPut("ass_ia_uso", st); const b = document.getElementById("buso"); if (b) { const n = b.querySelector("span"); if (n) n.textContent = usoOggi().n; }
 }
 function sommaUso(da, a) { const r = {}; for (const [d, g] of Object.entries(iaGet("ass_ia_uso", {}))) if (d >= da && d <= a) for (const [f, v] of Object.entries(g)) { const x = (r[f] = r[f] || [0, 0, 0]); x[0] += v[0]; x[1] += v[1]; x[2] += v[2] || 0; } return r; }
 function usoOggi() { const o = sommaUso(giornoK(new Date()), giornoK(new Date())); return {n: Object.values(o).reduce((a, x) => a + x[0], 0), q: Object.values(o).reduce((a, x) => a + x[2], 0)}; }
@@ -164,17 +164,17 @@ function pannelloUso() {
  const O = sommaUso(oggi, oggi), W = sommaUso(giornoK(d), oggi), M = sommaUso(oggi.slice(0, 7) + "-01", oggi);
  const cella = x => el("span", {}, el("b", {}, String((x || [0])[0])), el("small", {}, nTok((x || [0, 0])[1]) + " tok"));
  const righe = el("div", {class: "usot"}, el("div", {class: "usoh"}, el("span", {}), el("span", {}, "Oggi"), el("span", {}, "Settimana"), el("span", {}, "Mese")),
-  ...FORN.map(f => el("div", {class: "usor"}, el("span", {}, el("b", {}, f.icona + " " + f.nome), chiave(f) ? null : el("small", {class: "manca"}, "senza chiave"), (O[f.nome] || [])[2] ? el("small", {class: "warn"}, "⚠️ limite " + O[f.nome][2] + "×") : null), cella(O[f.nome]), cella(W[f.nome]), cella(M[f.nome]))));
+  ...FORN.map(f => el("div", {class: "usor"}, el("span", {}, el("b", {}, f.nome), chiave(f) ? null : el("small", {class: "manca"}, "senza chiave"), (O[f.nome] || [])[2] ? el("small", {class: "warn"}, "limite " + O[f.nome][2] + "×") : null), cella(O[f.nome]), cella(W[f.nome]), cella(M[f.nome]))));
  const st = iaGet("ass_ia_uso", {}), giorni = [];
  for (let i = 6; i >= 0; i--) { const g = new Date(); g.setDate(g.getDate() - i); const k = giornoK(g), v = st[k] || {}; giorni.push([g.toLocaleDateString("it-IT", {weekday: "short", day: "numeric"}), Object.values(v).reduce((a, x) => a + x[0], 0), v]); }
  const max = Math.max(1, ...giorni.map(g => g[1]));
  const barre = el("div", {class: "usog"}, el("b", {}, "Ultimi 7 giorni"), ...giorni.map(([n, tot, v]) => el("div", {class: "usob"}, el("span", {}, n), el("span", {class: "usobar"}, ...FORN.map(f => (v[f.nome] || [0])[0] ? el("i", {class: "u-" + f.id, style: `width:${(v[f.nome][0] / max * 100).toFixed(1)}%`, title: f.nome + ": " + v[f.nome][0]}) : null)), el("span", {}, String(tot)))),
   el("div", {class: "usoleg"}, ...FORN.map(f => el("span", {}, el("i", {class: "u-dot u-" + f.id}), f.nome))));
- const limiti = el("details", {}, el("summary", {}, "Limiti gratuiti di ogni IA"), ...FORN.map(f => el("div", {class: "comp"}, el("span", {}, f.icona + " " + f.nome), el("span", {}, f.limite))));
+ const limiti = el("details", {}, el("summary", {}, "Limiti gratuiti di ogni IA"), ...FORN.map(f => el("div", {class: "comp"}, el("span", {}, f.nome), el("span", {}, f.limite))));
  const attive = FORN.filter(f => f.id !== "google" && chiave(f)).map(f => f.nome);
  const u = usoOggi();
- foglio("📊 Consumi delle IA", el("p", {}, `Oggi ${u.n} richieste da questo dispositivo.` + (u.q ? ` ${u.q} volte un'IA ha detto «limite raggiunto»: l'app è passata da sola alla successiva.` : "")),
-  el("p", {class: "note"}, "🔁 Ordine: prima le gratuite (" + (attive.join(" → ") || "nessuna chiave ancora") + "), Google per ultima."), righe, barre, limiti,
+ foglio("Consumi delle IA", el("p", {}, `Oggi ${u.n} richieste da questo dispositivo.` + (u.q ? ` ${u.q} volte un'IA ha detto «limite raggiunto»: l'app è passata da sola alla successiva.` : "")),
+  el("p", {class: "note"}, "Ordine: prima le gratuite (" + (attive.join(" → ") || "nessuna chiave ancora") + "), Google per ultima."), righe, barre, limiti,
   el("p", {class: "note"}, "Token = pezzetti di testo letti e scritti dall'IA. Sui piani gratuiti conta soprattutto il numero di richieste. La settimana parte dal lunedì. I conteggi sono di questo dispositivo."));
 }
 
@@ -184,41 +184,41 @@ function pannelloChiavi() {
  // la chiave si salva DA SOLA appena la incolli, e resta finché non ne incolli una nuova (o tocchi «Togli»)
  const salvaChiave = (f, v) => { v = String(v || "").replace(/\s+/g, ""); if (v.length < 10 || v === chiave(f)) return;
   localStorage.setItem(IA_K[f.k], v); const s = iaGet("ass_ia_skip", {}); for (const k of Object.keys(s)) if (k === f.id || k.startsWith(f.id + ":")) delete s[k]; iaPut("ass_ia_skip", s);
-  campi[f.id].value = ""; campi[f.id].placeholder = "Salvata (" + fineChiave(f) + "): incolla qui solo per cambiarla"; badge[f.id].className = "ok"; badge[f.id].textContent = "✅ salvata " + fineChiave(f);
+  campi[f.id].value = ""; campi[f.id].placeholder = "Salvata (" + fineChiave(f) + "): incolla qui solo per cambiarla"; badge[f.id].className = "ok"; badge[f.id].textContent = "Salvata " + fineChiave(f);
   if (typeof status === "function") status(f.nome + ": chiave salvata."); };
  const prova = async (f, out) => {
   const v = campi[f.id].value.replace(/\s+/g, "");
   if (!v && !chiave(f)) { out.textContent = "Prima incolla la chiave."; return; }
   if (v) salvaChiave(f, v);
   const salta = iaGet("ass_ia_skip", {}); for (const k of Object.keys(salta)) if (k === f.id || k.startsWith(f.id + ":")) delete salta[k]; iaPut("ass_ia_skip", salta); localStorage.removeItem("ass_modelli_" + f.id);
-  out.textContent = "⏳ Provo…"; const t0 = Date.now();
-  try { const r = await chiediIA('Rispondi solo con questo JSON: {"ok":true}', {solo: f.id, maxTok: 1000}); out.textContent = `✅ Funziona: ha risposto ${r.modello} in ${((Date.now() - t0) / 1000).toFixed(1)} s.`; }
+  out.textContent = "Provo…"; const t0 = Date.now();
+  try { const r = await chiediIA('Rispondi solo con questo JSON: {"ok":true}', {solo: f.id, maxTok: 1000}); out.textContent = `Funziona: ha risposto ${r.modello} in ${((Date.now() - t0) / 1000).toFixed(1)} s.`; }
   catch (e) { const det = e.dettaglio ? " Dice: «" + e.dettaglio + "»" : "";
-   out.textContent = "❌ " + (e.code === "chiave" ? "La chiave non viene accettata: ricopiala dal sito (tutta, senza spazi)." : e.code === "limite" ? "Richieste finite o occupata in questo momento: riprova più tardi." : e.code === "browser" ? "Il telefono non riesce a collegarsi a " + f.nome + " (rete o blocco del browser)." : "Non risponde.") + det; }
+   out.textContent = "Non va: " + (e.code === "chiave" ? "La chiave non viene accettata: ricopiala dal sito (tutta, senza spazi)." : e.code === "limite" ? "Richieste finite o occupata in questo momento: riprova più tardi." : e.code === "browser" ? "Il telefono non riesce a collegarsi a " + f.nome + " (rete o blocco del browser)." : "Non risponde.") + det; }
  };
  const blocchi = FORN.map(f => {
   const i = el("input", {type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "data-lpignore": "true", name: "k" + Math.random().toString(36).slice(2), style: "-webkit-text-security:disc", placeholder: chiave(f) ? "Salvata (" + fineChiave(f) + "): incolla qui solo per cambiarla" : f.ph});
   campi[f.id] = i; const out = el("small", {class: "iaout"});
   i.addEventListener("input", () => salvaChiave(f, i.value)); i.addEventListener("change", () => salvaChiave(f, i.value));
-  badge[f.id] = el("span", {class: chiave(f) ? "ok" : "manca"}, chiave(f) ? "✅ salvata " + fineChiave(f) : "❌ manca");
-  const togli = el("button", {type: "button", onclick: () => { if (togli.dataset.sure) { localStorage.removeItem(IA_K[f.k]); badge[f.id].className = "manca"; badge[f.id].textContent = "❌ manca"; i.placeholder = f.ph; togli.textContent = "Tolta"; } else { togli.dataset.sure = 1; togli.textContent = "Confermi?"; } }}, "Togli");
+  badge[f.id] = el("span", {class: chiave(f) ? "ok" : "manca"}, chiave(f) ? "Salvata " + fineChiave(f) : "Manca");
+  const togli = el("button", {type: "button", onclick: () => { if (togli.dataset.sure) { localStorage.removeItem(IA_K[f.k]); badge[f.id].className = "manca"; badge[f.id].textContent = "Manca"; i.placeholder = f.ph; togli.textContent = "Tolta"; } else { togli.dataset.sure = 1; togli.textContent = "Confermi?"; } }}, "Togli");
   const extra = [];
   if (f.id === "openrouter") {
    const s = el("select", {}); const riempi = () => { const c = iaGet("ass_or_modelli", null), sc = localStorage.getItem(IA_K.omod) || ""; s.replaceChildren(
-     el("option", {value: ""}, "🔄 Automatico: sceglie l'app e cambia se uno è occupato"), el("option", {value: OR_AUTO}, "🎲 Lascia scegliere a OpenRouter"),
+     el("option", {value: ""}, "Automatico: sceglie l'app e cambia se uno è occupato"), el("option", {value: OR_AUTO}, "Lascia scegliere a OpenRouter"),
      el("optgroup", {label: `🆓 Gratuiti (${((c || {}).tutti || []).length})`}, ...((c || {}).tutti || []).map(m => el("option", {value: m.id}, m.nome + (m.ctx ? " · " + Math.round(m.ctx / 1000) + "k" : "")))),
-     ...(((c || {}).paga || []).length ? [el("optgroup", {label: "💰 A pagamento: si usano solo se li scegli tu (servono crediti)"}, ...c.paga.map(m => el("option", {value: m.id}, `💰 ${m.fam} · ${m.nome} · ${m.pin.toFixed(2)}/${m.pout.toFixed(2)} $ per milione`)))] : [])); s.value = sc; };
+     ...(((c || {}).paga || []).length ? [el("optgroup", {label: "A pagamento: si usano solo se li scegli tu (servono crediti)"}, ...c.paga.map(m => el("option", {value: m.id}, `${m.fam} · ${m.nome} · ${m.pin.toFixed(2)}/${m.pout.toFixed(2)} $ per milione`)))] : [])); s.value = sc; };
    riempi(); s.dataset.ia = "omod"; campi.omod = s; s.onchange = () => localStorage.setItem(IA_K.omod, s.value);
    if (!iaGet("ass_or_modelli", null) || Date.now() - iaGet("ass_or_modelli", {}).t > 864e5) modelliOR(true).then(riempi).catch(() => {});
-   extra.push(el("label", {}, "Modello", s), el("div", {class: "row"}, el("button", {type: "button", onclick: async ev => { ev.target.textContent = "Aggiorno…"; try { await modelliOR(true); riempi(); ev.target.textContent = "✓ Elenco aggiornato"; } catch (e) { ev.target.textContent = "Elenco non raggiungibile"; } }}, "🔄 Aggiorna l'elenco")));
+   extra.push(el("label", {}, "Modello", s), el("div", {class: "row"}, el("button", {type: "button", onclick: async ev => { ev.target.textContent = "Aggiorno…"; try { await modelliOR(true); riempi(); ev.target.textContent = "Elenco aggiornato"; } catch (e) { ev.target.textContent = "Elenco non raggiungibile"; } }}, "Aggiorna l'elenco")));
   }
   if (f.id === "google") { const s = el("select", {}, ...GEMINI_MOD.map(m => el("option", {value: m}, m))); s.value = localStorage.getItem(IA_K.gmod) || GEMINI_MOD[0]; campi.gmod = s; s.onchange = () => localStorage.setItem(IA_K.gmod, s.value); extra.push(el("label", {}, "Modello preferito", s)); }
   return el("div", {class: "iaf"},
-   el("div", {class: "iah"}, el("b", {}, f.icona + " " + f.nome), badge[f.id]),
+   el("div", {class: "iah"}, el("b", {}, f.nome), badge[f.id]),
    el("small", {}, f.nota + " · " + f.limite), i,
-   el("div", {class: "row"}, el("a", {class: "btnlink", href: f.sito, target: "_blank", rel: "noopener"}, "Prendi la chiave sul sito"), el("button", {type: "button", onclick: () => prova(f, out)}, "🧪 Prova"), togli), out, ...extra);
+   el("div", {class: "row"}, el("a", {class: "btnlink", href: f.sito, target: "_blank", rel: "noopener"}, "Prendi la chiave sul sito"), el("button", {type: "button", onclick: () => prova(f, out)}, "Prova"), togli), out, ...extra);
  });
- const {ov} = foglio("🔑 Chiavi delle IA",
+ const {ov} = foglio("Chiavi delle IA",
   el("p", {class: "note"}, "Incolla la chiave: si salva da sola e resta salvata finché non ne incolli una nuova. Ordine: OpenRouter → Groq → SambaNova → Cohere, Google per ultima. Se un modello è occupato o ha finito le richieste passo al successivo (al massimo 6 tentativi), e quel modello lo salto per un'ora. Le chiavi restano solo su questo dispositivo: non vanno su GitHub."),
   ...blocchi,
   el("div", {class: "row"}, el("button", {class: "pri", type: "button", onclick: () => {

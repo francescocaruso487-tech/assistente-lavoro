@@ -25,7 +25,8 @@ const status=m=>$("#status").textContent=m;
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 // ---------- Riconoscimento persone ----------
 const COLLEGA="Collega Campania Gas";
-const RUOLI=["Responsabile Italgas","Tecnico Italgas","Focal point Italgas","Subappaltatore","Smaltimento amianto","Direzione lavori","Coord. sicurezza esecuzione (CSE)","Coord. sicurezza progettazione (CSP)",COLLEGA,"Altro"];
+const ALTRA="Altra impresa Italgas"; // altre imprese che lavorano per Italgas (es. ritirano materiale da noi)
+const RUOLI=["Responsabile Italgas","Tecnico Italgas","Focal point Italgas","Subappaltatore","Smaltimento amianto","Direzione lavori","Coord. sicurezza esecuzione (CSE)","Coord. sicurezza progettazione (CSP)",COLLEGA,ALTRA,"Altro"];
 const ITALGAS=new Set(RUOLI.slice(0,3)); // queste figure stanno su un solo polo e si spostano trascinandole
 const poliDi=p=>p.poli&&p.poli.length?p.poli:(p.polo?[p.polo]:[]);
 const conPoli=(p,l)=>({...p,poli:l,polo:l[0]||""});
@@ -202,7 +203,7 @@ async function apply(actions,undo,lines){
    if(ruolo)nuovo.ruolo=ruolo;if(x.azienda)nuovo.azienda=String(x.azienda).trim();if(nuovo.ruolo===COLLEGA){nuovo.azienda="Campania Gas";if(x.squadra)nuovo.squadra=String(x.squadra).trim()}
    if(prima&&polo&&!poliDi(ora).includes(polo))nuovo=conPoli(nuovo,ITALGAS.has(nuovo.ruolo)?[polo]:[...poliDi(ora),polo]); // Italgas: spostamento; ditte: polo in più
    if(JSON.stringify(nuovo)!==JSON.stringify(ora)){await save("persone",nuovo);undo.push(()=>save("persone",ora))}
-   lines.push(`Rubrica: ${nuovo.nome} · ${[nuovo.ruolo,nuovo.azienda,poliDi(nuovo).join(", ")||"polo da indicare",nuovo.telefono].filter(Boolean).join(" · ")}`);continue}
+   lines.push(`Rubrica: ${nuovo.nome} · ${[nuovo.ruolo,nuovo.azienda,poliDi(nuovo).join(", ")||(nuovo.ruolo===ALTRA||nuovo.ruolo===COLLEGA?"":"polo da indicare"),nuovo.telefono].filter(Boolean).join(" · ")}`);continue}
   if(x.tipo==="cantiere"){const c=await assicuraCantiere(x.nome||x.contratto||x.cosa,poli().includes(x.polo)?x.polo:"",{tipo:x.categoria,note:x.note,contratto:x.numero,attivita:x.attivita},undo);
    if(c)lines.push(`Memoria: ${c.nome}${c.polo?" · "+c.polo:""}${c.tipo?" · "+c.tipo:""}`);continue}
   if(x.tipo==="nota"){const testo=String(x.testo||x.cosa||"").trim();if(!testo)continue;
@@ -212,10 +213,10 @@ async function apply(actions,undo,lines){
    await save("note",n);undo.push(()=>remove("note",n.id));
    lines.push(`Ricordo: ${n.testo}${n.perche?" (perché "+n.perche+")":""}${[...n.legati,n.ditta,n.contratto].filter(Boolean).length?" · "+[...n.legati,n.ditta,n.contratto].filter(Boolean).join(", "):""}`);continue}
   if(x.tipo==="nuova"){const d=clean(x);
-   if(d.persona){const p=trovaPersona(d.persona);if(p){d.persona=p.nome;if(p.ruolo===COLLEGA){d.con=[d.con,p.nome].filter(Boolean).join(", ");d.persona=""}else if(!d.polo&&poliDi(p).length===1)d.polo=poliDi(p)[0]}}
+   if(d.persona){const p=trovaPersona(d.persona);if(p){d.persona=p.nome;if(p.ruolo===COLLEGA){d.con=[d.con,p.nome].filter(Boolean).join(", ");d.persona=""}else if(!d.polo&&poliDi(p).length===1)d.polo=poliDi(p)[0];if(p.ruolo===ALTRA)d.altra=p.azienda||p.nome}}
    if(d.contratto){const c=trovaCantiere(d.contratto);if(c){d.contratto=c.nome;if(!d.polo&&c.polo)d.polo=c.polo}}
    if(d.con)d.con=d.con.split(/,| e /).map(n=>n.trim()).filter(Boolean).map(n=>(trovaPersona(n)||{nome:n}).nome).join(", ");
-   if(!d.cosa)continue;if(!d.polo){lines.push(`Non segnato, manca il polo/UT: ${d.cosa}${d.persona?" ("+d.persona+")":""}`);continue}
+   if(!d.cosa)continue;const altra=d.altra;delete d.altra;if(!d.polo&&!altra){lines.push(`Non segnato, manca il polo/UT: ${d.cosa}${d.persona?" ("+d.persona+")":""}`);continue}
    const o={persona:"",con:"",contratto:"",scadenza:"",ora:"",...d,id:newId(),creata:Date.now(),fatta:false};
    await save("richieste",o);undo.push(()=>remove("richieste",o.id));
    if(o.persona)await assicuraPersona(o.persona,o.polo,"",undo);
@@ -223,7 +224,7 @@ async function apply(actions,undo,lines){
    lines.push(`Segnato: ${o.cosa} · ${[o.persona||"attività mia",o.con&&"con "+o.con,o.polo,o.scadenza&&(o.tipo==="appuntamento"?"il ":"entro ")+fmt(o.scadenza),o.ora].filter(Boolean).join(" · ")}`)}
   else{const old=vivi(items).find(i=>i.id===x.id);if(!old)continue;
    const nuovi=clean(x);const perche=nuovi.perche||"";delete nuovi.perche;
-   const o=x.tipo==="completa"?{...old,fatta:true}:x.tipo==="modifica"?{...old,...nuovi}:null;if(!o||!o.cosa||!o.polo)continue;
+   const o=x.tipo==="completa"?{...old,fatta:true}:x.tipo==="modifica"?{...old,...nuovi}:null;if(!o||!o.cosa||(!o.polo&&old.polo))continue;
    const cambi=x.tipo==="completa"?["fatta"]:Object.keys(nuovi).filter(k=>nuovi[k]!==old[k]).map(k=>k==="scadenza"?"data "+(old.scadenza?fmt(old.scadenza)+" → ":"")+fmt(nuovi.scadenza):k==="ora"?"ora "+nuovi.ora:k+": "+nuovi[k]);
    if(cambi.length||perche)o.storia=[...(old.storia||[]),{q:Date.now(),cosa:cambi.join(", ")||"nota",perche}].slice(-20);
    await save("richieste",o);undo.push(()=>save("richieste",old));
@@ -277,6 +278,7 @@ Regole:
 - Se la persona non è in Rubrica, è nuova: scrivi nome e cognome come detti (iniziali maiuscole).
 - "contatto": per salvare o aggiornare una persona in rubrica senza una richiesta (es. "salva Simone Rossi del Polo Napoli, numero 333...", oppure "Coscia ora è focal point di Napoli"): persona, polo, telefono, ruolo (uno di ${JSON.stringify(RUOLI)}), azienda. Se una figura Italgas cambia polo, indica il polo nuovo: le richieste già aperte restano sul polo vecchio.
 - A domande sulla rubrica (es. "chi è il focal point di Napoli?", "chi fa l'amianto in Calabria?") rispondi usando la Rubrica.
+- ALTRE IMPRESE: oltre a Campania Gas (l'impresa dell'utente) ci sono altre imprese che lavorano per Italgas, con cui a volte collabora: passa loro materiale, fanno qualche cantiere deciso da Italgas. Salvale come "contatto" con ruolo "${ALTRA}", "azienda" = nome dell'impresa e "persona" = il referente se detto, altrimenti il nome dell'impresa stessa. Non serve il polo. Se il nome è incerto ("MG o MG Impianti, non ricordo") usa quello più completo e riconoscilo poi anche detto a metà. Una cosa con loro (es. "settimana prossima viene MG Impianti a ritirare il materiale") è una "nuova" con "persona" = referente o impresa, polo solo se detto, e in "cosa" metti COSA devono prendere o portare, in modo preciso (es. "Ritiro materiale MG Impianti: 10 riduttori, 50 m tubo PE 63"). Se non ha detto quale materiale, salva comunque e chiedi cosa devono ritirare (domanda:true), poi aggiorna la richiesta con "modifica". "Settimana prossima" senza giorno = scadenza venerdì della settimana prossima. Il giorno del ritiro, chiudila con "completa". Nelle azioni metti il "contatto" PRIMA della "nuova".
 - "Lazio" o "Lazio Sud" = "Polo Lazio Sud".
 - POLI E UT sono gruppi distinti, ognuno con i suoi contratti: con i Poli l'impresa lavora sugli IMPIANTI (es. sostituzione dei gruppi di riduzione), con le UT (UT Caserta Nord, UT Caserta Centro) sulla MANUTENZIONE. Il riepilogo di un Polo NON include le UT. Se dal tipo di lavoro o dal contratto si capisce il gruppo, usalo; se in zona Caserta non è chiaro se è Polo Campania o una UT, chiedi.
 - "cosa" è l'OGGETTO della richiesta: riscrivilo tu in modo chiaro e breve, come un titolo (es. "Foto matricole dei gruppi di misura", "Preventivo allaccio via Roma 12"), correggendo gli errori di dettatura; non copiare la frase intera. I dettagli utili (indirizzi, numeri, quantità) restano dentro "cosa".
@@ -286,7 +288,7 @@ Regole:
 - DATE: "entro venerdì", "per domani", "scade il 10" = "tipo":"scadenza" (data limite). "Lunedì alle 9 vado al cantiere", "riunione giovedì alle 15", "appuntamento con…", "sopralluogo martedì" = "tipo":"appuntamento" (giorno fissato, con "ora" se detta). Metti sempre la data in "scadenza" (AAAA-MM-GG), calcolandola da oggi.
 - ATTIVITÀ MIE: non tutto arriva da una telefonata. Se l'utente dice cose che deve fare lui (es. "devo fare la contabilità del Polo Campania", "devo contabilizzare il cantiere di via Roma", "devo fare la pratica per l'UT Caserta Nord"), crea una "nuova" con "persona" VUOTA e il polo/UT indicato.
 - Compili SEMPRE tu: non chiedere mai di compilare moduli. Chiedi a voce solo ciò che manca davvero (di solito il polo/UT), una cosa per volta.
-- "nuova": per ogni cosa da annotare. Servono "cosa" e "polo" (preso dalla rubrica se la persona è nota; usa esattamente uno dei Poli/UT validi). Se il polo manca o è ambiguo NON creare l'azione: chiedilo in "risposta"; quando risponde, crea la richiesta usando la conversazione.
+- "nuova": per ogni cosa da annotare. Servono "cosa" e "polo" (non serve per le altre imprese; preso dalla rubrica se la persona è nota; usa esattamente uno dei Poli/UT validi). Se il polo manca o è ambiguo NON creare l'azione: chiedilo in "risposta"; quando risponde, crea la richiesta usando la conversazione.
 - "completa": ha fatto una richiesta aperta (indica id). "modifica": cambia una richiesta (id e solo i campi da cambiare).
 - Se non è chiaro quale richiesta intende, chiedi.
 - RIEPILOGHI E DOMANDE ("cosa ho oggi/domani/questa settimana?", "cosa devo a Simona?", "cosa c'è sul Polo Napoli?", "riepilogo", "buongiorno"): rispondi senza azioni, usando richieste aperte, date e rubrica. Ordine: prima le cose scadute, poi gli appuntamenti con l'ora, poi le scadenze, raggruppando per giorno. Di' i giorni a parole ("domani", "giovedì"), non le date in cifre; nomi brevi; niente elenchi puntati, frasi naturali da ascoltare. Se una richiesta è legata a un cantiere o a una persona, citalo. Se non c'è niente, dillo.
@@ -384,7 +386,7 @@ function render(){
  if(tab==="Cantieri")return vistaCantieri(v,q,tutte);
  if(tab==="Scadenze"){if(!open.length)return empty("Nessuna richiesta aperta.");v.append(el("h2",{},`${open.length} aperte, prima le più urgenti`),el("div",{class:"grid"},...open.sort((a,b)=>key(a).localeCompare(key(b))).map(card)))}
  else if(tab==="Poli"){v.append(el("div",{class:"grid"},...soloPoli().map(p=>{const l=open.filter(i=>poloDi(i.polo)===p).sort((a,b)=>a.creata-b.creata);const ut=utDi(p);
-  return el("div",{},el("h2",{},`${p} (${l.length})`),...(ut.length?[...l.filter(i=>i.polo===p).map(card),...ut.flatMap(u=>{const lu=l.filter(i=>i.polo===u);return lu.length?[el("div",{class:"tit"},u),...lu.map(card)]:[]})]:l.map(card)))})))}
+  return el("div",{},el("h2",{},`${p} (${l.length})`),...(ut.length?[...l.filter(i=>i.polo===p).map(card),...ut.flatMap(u=>{const lu=l.filter(i=>i.polo===u);return lu.length?[el("div",{class:"tit"},u),...lu.map(card)]:[]})]:l.map(card)))}),...(()=>{const l=open.filter(i=>!i.polo).sort((a,b)=>key(a).localeCompare(key(b)));return l.length?[el("div",{},el("h2",{},`Altre imprese e senza Polo/UT (${l.length})`),...l.map(card))]:[]})()))}
  else if(tab==="Cronologia"||tab==="Fatte"){const l=tutte.filter(i=>match(i)&&(tab==="Cronologia"||i.fatta));
   const nt=tab==="Cronologia"?vivi(note).filter(n=>!q||norm([n.testo,n.perche,...(n.legati||[]),n.ditta,n.contratto,n.polo].join(" ")).includes(q)):[];
   const tutto=[...l.map(i=>({t:i.creata,e:card(i)})),...nt.map(n=>({t:n.creata,e:cardNota(n)}))].sort((a,b)=>b.t-a.t);
@@ -393,7 +395,7 @@ function render(){
   v.append(el("div",{class:"row"},el("button",{class:"pri",onclick:()=>scheda({})},"Aggiungi contatto")),
    el("p",{class:"note"},"Tocca un nome per aprire la sua scheda. Per spostare una figura Italgas tieni premuto ⠿ e trascinala su un altro polo: le richieste già aperte restano sul vecchio polo."));
   if(!pers.length)return empty("La rubrica si riempie da sola quando salvi una richiesta, oppure aggiungi i contatti a mano.");
-  const colleghi=l.filter(x=>x.ruolo===COLLEGA);const altriL=l.filter(x=>x.ruolo!==COLLEGA);
+  const colleghi=l.filter(x=>x.ruolo===COLLEGA);const imprese=l.filter(x=>x.ruolo===ALTRA);const altriL=l.filter(x=>x.ruolo!==COLLEGA&&x.ruolo!==ALTRA);
   const inCol=(x,p)=>poliDi(x).some(z=>poloDi(z)===p);
   const colonne=[...soloPoli(),""].filter(p=>p?(!q||altriL.some(x=>inCol(x,p))):altriL.some(x=>!poliDi(x).length));
   const org=el("div",{class:"org"});
@@ -409,6 +411,10 @@ function render(){
    if(!colleghi.length)cg.append(el("div",{class:"vuoto"},"I colleghi si aggiungono da soli quando li nomini, oppure con Aggiungi contatto."));
    for(const s of sq)cg.append(el("div",{class:"sez"},el("div",{class:"tit"},s?"Squadra "+s:(sq.length>1?"Senza squadra":"Colleghi")),...colleghi.filter(x=>(x.squadra||"")===s).sort((a,b)=>a.nome.localeCompare(b.nome)).map(x=>riga(x,"",tutte))));
    org.append(cg)}
+  if(!q||imprese.length){ // altre imprese Italgas: una per ditta con i suoi referenti
+   const ai=el("div",{class:"col cg"},el("h3",{},"Altre imprese"));
+   ai.append(...(imprese.length?perSocieta(imprese,[ALTRA],"",tutte):[el("div",{class:"vuoto"},"Dimmi per esempio: «settimana prossima viene MG Impianti a ritirare 10 riduttori, il referente è Mario».")]));
+   ai.append(el("button",{class:"piu",onclick:()=>scheda({ruolo:ALTRA})},"+ Aggiungi impresa"));org.append(ai)}
   // sul telefono: barra con i nomi dei gruppi, si tocca per andare alla colonna
   const cols=[...org.children];const tabs=el("div",{class:"org-tabs"});
   const bt=cols.map((c,i)=>el("button",{onclick:()=>vaiCol(org,i)},(c.querySelector("h3")||{}).textContent||""));tabs.append(...bt);

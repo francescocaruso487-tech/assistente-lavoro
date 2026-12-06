@@ -482,6 +482,27 @@ Regole:
  finally{busy=false;$("#send").disabled=false}}
 
 // ---------- Viste ----------
+// ---------- Quadro: numeri e un grafico per Polo/UT (PC da monitor, sul telefono in cima a Poli) ----------
+function quadro(){const r=vivi(items),ap=r.filter(i=>!i.fatta),t=today(),now=Date.now(),W=7*864e5;
+ const late=ap.filter(i=>i.scadenza&&i.scadenza<t),oggi=ap.filter(i=>i.scadenza===t),rom=ap.filter(i=>i.chi==="Romolo");
+ const fatteSett=r.filter(i=>i.fatta&&now-(i.agg||0)<W).length,fattePrima=r.filter(i=>i.fatta&&now-(i.agg||0)>=W&&now-(i.agg||0)<2*W).length;
+ const nuove=r.filter(i=>now-(i.creata||0)<W).length;
+ const diff=(a,b,dopo)=>{const d=a-b;return d===0?"come "+dopo:(d>0?"+":"−")+Math.abs(d)+" rispetto a "+dopo};
+ const stat=(lab,num,sotto,cl)=>el("div",{class:"stat"+(cl?" "+cl:"")},el("div",{class:"lab"},lab),el("div",{class:"num"},String(num)),el("div",{class:"sotto"},sotto));
+ const stats=el("div",{class:"stats"},stat("Aperte",ap.length,nuove+" nuove negli ultimi 7 giorni"),stat("In ritardo",late.length,late.length?"la più vecchia da "+Math.max(...late.map(i=>-giorniA(i.scadenza)))+" giorni":"niente in ritardo",late.length?"bad":""),
+  stat("Oggi",oggi.length,oggi.filter(i=>i.tipo==="appuntamento").length+" appuntamenti"),stat("Fatte in 7 giorni",fatteSett,diff(fatteSett,fattePrima,"la settimana prima")),stat("A Romolo",rom.length,rom.filter(i=>i.scadenza&&i.scadenza<t).length+" in ritardo"));
+ const gruppi=poli().map(p=>({p,n:ap.filter(i=>i.polo===p).length,l:ap.filter(i=>i.polo===p&&i.scadenza&&i.scadenza<t).length})).filter(g=>g.n);const senza=ap.filter(i=>!i.polo).length;if(senza)gruppi.push({p:"Senza Polo/UT",n:senza,l:ap.filter(i=>!i.polo&&i.scadenza&&i.scadenza<t).length});
+ gruppi.sort((a,b)=>b.n-a.n);const max=Math.max(1,...gruppi.map(g=>g.n));
+ const grafico=el("div",{class:"graf"},el("div",{class:"gtit"},"Aperte per Polo/UT",el("span",{class:"leg"},el("i",{class:"lt"}),"in ritardo")),
+  ...(gruppi.length?gruppi.map(g=>el("div",{class:"gr",onclick:()=>{$("#search").value=g.p==="Senza Polo/UT"?"":g.p;tab="";vaiPagina("Scadenze");vaiAmbiente(2)}},el("span",{class:"gp"},g.p),el("span",{class:"gb"},el("i",{style:`width:${g.n/max*100}%`},el("b",{style:`width:${g.l/g.n*100}%`}))),el("span",{class:"gn"},g.l?g.n+" · "+g.l+" in ritardo":String(g.n)))):[el("div",{class:"meta"},"Nessuna richiesta aperta")]));
+ const ob=vivi(obiettivi).filter(o=>!o.fatto).sort((a,b)=>(eFermo(b)-eFermo(a))||(a.fine||"9").localeCompare(b.fine||"9")).slice(0,5);
+ const ctr=vivi(cantieri).map(c=>({c,d:giorniA(fineAttuale(c)),p:percSpeso(c)})).filter(x=>(x.d!=null&&x.d<=60)||(x.p||0)>=80).slice(0,5);
+ const lato=el("div",{class:"lato"},
+  ob.length?el("div",{},el("div",{class:"gtit"},"Obiettivi"),...ob.map(o=>el("div",{class:"ob"+(eFermo(o)?" fermo":"")},el("div",{class:"obr"},el("span",{},o.nome),el("span",{class:"gn"},o.avanzamento+"%")),el("div",{class:"barra"},el("i",{style:`width:${o.avanzamento||0}%`})),eFermo(o)?el("div",{class:"meta"},"fermo da "+fermoDa(o)+" giorni"):null))):null,
+  ctr.length?el("div",{},el("div",{class:"gtit"},"Contratti da guardare"),...ctr.map(x=>el("div",{class:"meta ctr"+(x.d!=null&&x.d<0?" late":" today")},[x.c.nome,x.d!=null&&x.d<=60&&(x.d<0?"scaduto":"scade tra "+x.d+" giorni"),x.p!=null&&x.p>=80&&"usato "+x.p+"%"].filter(Boolean).join(" · ")))):null);
+ return el("div",{class:"quadro"},stats,el("div",{class:"qcorpo"},grafico,lato.children.length?lato:null))}
+function disegnaQuadro(){const q=$("#quadro1");if(!q||!loaded)return;if(!matchMedia("(min-width:1200px)").matches){q.replaceChildren();return}
+ q.replaceChildren(el("div",{class:"qtop"},el("h2",{},"Quadro"),el("span",{class:"meta"},"aggiornato alle "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}))),quadro())}
 function cardObiettivo(o){const fermo=eFermo(o);const g=o.fine?giorniA(o.fine):null;
  return el("div",{class:"it obiettivo"+(o.fatto?" done":fermo?" today":"")},el("strong",{},o.nome),
   el("div",{class:"meta"},[o.polo,o.fine&&(g<0&&!o.fatto?"scaduto il ":"entro il ")+fmt(o.fine),o.fatto?"raggiunto":fermo?"fermo da "+fermoDa(o)+" giorni":"ultimo aggiornamento "+fa(ultimoAgg(o))].filter(Boolean).join(" · ")),
@@ -615,6 +636,7 @@ function render(){
  const og=$("#oggi");if(og)og.textContent=new Date().toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"});
  const nav=$("#nav");nav.replaceChildren(...PAGINE.map(n=>{const b=el("button",{class:n===tab?"sel":"",onclick:()=>vaiPagina(n)});b.innerHTML=ICONE[n]||"";b.append(n);return b}));
  if(!loaded)return;
+ disegnaQuadro();
  const tutte=vivi(items),pers=vivi(people);
  const q=norm($("#search").value);const match=i=>!q||norm([i.persona,i.con,i.polo,i.cosa,i.contratto].join(" ")).includes(q);
  const open=tutte.filter(i=>!i.fatta&&match(i));const v=$("#view");v.replaceChildren();
@@ -628,7 +650,7 @@ function render(){
   const l=open.filter(i=>filtroChi==="tutte"||(filtroChi==="mie"?!i.chi:i.chi===filtroChi));
   if(!l.length)return empty(filtroChi==="Romolo"?"Niente affidato a Romolo. Di' per esempio: «Romolo deve fare il POS per via Europa a Caivano».":filtroChi==="Assistente"?"Niente affidato all'assistente.":"Niente qui.");
   v.append(el("h2",{},`${l.length} aperte, prima le più urgenti`),el("div",{class:"grid"},...l.sort((a,b)=>key(a).localeCompare(key(b))).map(card)))}
- else if(tab==="Poli"){v.append(el("div",{class:"grid"},...soloPoli().map(p=>{const l=open.filter(i=>poloDi(i.polo)===p).sort((a,b)=>a.creata-b.creata);const ut=utDi(p);
+ else if(tab==="Poli"){v.append(el("div",{class:"quadro-poli"},quadro()));v.append(el("div",{class:"grid"},...soloPoli().map(p=>{const l=open.filter(i=>poloDi(i.polo)===p).sort((a,b)=>a.creata-b.creata);const ut=utDi(p);
   const ctr=contrattiDi(p);return el("div",{},el("h2",{},p,el("span",{class:"conta"},String(l.length))),...ctr.map(c=>el("div",{class:"meta ctr"+(statoContratto(c).startsWith("SCADUTO")?" late":/scade/.test(statoContratto(c))?" today":"")},[c.contratto?"n. "+c.contratto:c.nome,c.attivita,statoContratto(c)].filter(Boolean).join(" · "))),...(ut.length?[...l.filter(i=>i.polo===p).map(card),...ut.flatMap(u=>{const lu=l.filter(i=>i.polo===u);return lu.length?[el("div",{class:"tit"},u),...lu.map(card)]:[]})]:l.map(card)))}),...(()=>{const l=open.filter(i=>!i.polo).sort((a,b)=>key(a).localeCompare(key(b)));return l.length?[el("div",{},el("h2",{},`Altre imprese e senza Polo/UT (${l.length})`),...l.map(card))]:[]})()))}
  else if(tab==="Cronologia"||tab==="Fatte"){const l=tutte.filter(i=>match(i)&&(tab==="Cronologia"||i.fatta));
   const nt=tab==="Cronologia"?vivi(note).filter(n=>!q||norm([n.testo,n.perche,...(n.legati||[]),n.ditta,n.contratto,n.polo].join(" ")).includes(q)):[];
@@ -880,7 +902,7 @@ try{const m=location.hash.match(/rubrica=([^&]+)/);if(m){const lista=JSON.parse(
  const pers=lista.map(a=>({id:"org"+parole(a[0]).join(""),nome:a[0],ruolo:a[1]||"",azienda:a[2]||"",poli:a[3]||[],polo:(a[3]||[])[0]||"",telefono:"",alias:a[4]||[]}));
  const r=importaPersone(pers);salvaLocale();tab="Rubrica";setTimeout(()=>{status(`Rubrica caricata: ${r.nuove} contatti nuovi, ${r.aggiornate} completati.`);pianificaSync()},500);
  window.history.replaceState(null,"",location.pathname+location.search)}}catch(e){console.error(e)}
-loaded=true;render();microfono();chiudiGiornate();setInterval(chiudiGiornate,36e5);
+loaded=true;render();microfono();chiudiGiornate();setInterval(chiudiGiornate,36e5);setInterval(disegnaQuadro,3e5);matchMedia("(min-width:1200px)").addEventListener("change",disegnaQuadro);
 if(!haIA()){status("Primo avvio: tocca la chiave accanto alla ricerca e incolla almeno una chiave delle IA.");pannelloChiavi()}
 if(conf(K.tok))sincronizza();
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")sincronizza()});

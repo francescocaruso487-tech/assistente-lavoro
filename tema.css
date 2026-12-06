@@ -288,3 +288,9 @@ button.mini{padding:4px 10px;font-size:13px;min-height:32px}
 .chip.prio.subito{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
 .chip.prio.oggi{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
 .chip.prio.info{background:var(--soft,var(--bg));color:var(--mut)}
+
+/* Obiettivi: una barra di avanzamento sottile, un solo accento */
+.barra{height:6px;border-radius:999px;background:var(--line);margin:10px 0 2px;overflow:hidden}
+.barra i{display:block;height:100%;background:var(--acc);border-radius:999px;transition:width .3s ease}
+.it.obiettivo.today .barra i{background:var(--warn)}.it.obiettivo.done .barra i{background:var(--ok)}
+.meta.num{font-variant-numeric:tabular-nums;color:var(--mut)}

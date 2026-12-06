@@ -5,7 +5,7 @@
 //   Se preme Fatto, a te arriva "Romolo ha fatto…" e l'app segna la cosa come fatta.
 // • Ogni notifica ha un "sequence id" fisso (p-<id>, r-<id>…): se telefono e PC la mandano tutti e due,
 //   la seconda sostituisce la prima, così non arrivano doppioni.
-// • Microfono acceso all'apertura: "Ok Google, apri Il mio assistente" e poi parli subito.
+// • Microfono acceso all'apertura: "Ok Google, apri Campania Gas" e poi parli subito.
 const NT={server:"https://ntfy.sh",kf:"ass_ntfy_f",kr:"ass_ntfy_r",ora:"ass_ntfy_ora",prima:"ass_ntfy_prima",inviati:"ass_ntfy_inviati",ultimo:"ass_ntfy_ultimo",locali:"ass_ntfy_locali",mic:"ass_mic_auto",visti:"ass_ntfy_visti"};
 const MAX_ANTICIPO=3*864e5-15*6e4; // ntfy.sh accetta al massimo 3 giorni
 const isAndroid=/Android/i.test(navigator.userAgent);
@@ -117,7 +117,7 @@ function pannelloNotifiche(){
     el("button",{type:"button",onclick:()=>prova(topicR(),"Prova da Francesco: se la vedi, funziona.")},"Prova Romolo")),
    el("label",{},"Ora dei promemoria quando non dici l'ora",ora),
    el("label",{},"Appuntamenti: avvisami minuti prima",prima),
-   chk(NT.mic,micAuto(),"Microfono acceso quando apro l'app (per «Ok Google, apri Il mio assistente»)"),
+   chk(NT.mic,micAuto(),"Microfono acceso quando apro l'app (per «Ok Google, apri Campania Gas»)"),
    chk(NT.locali,notificheLocali(),"Mostra le notifiche anche da questa app (consigliato sul PC)"+("Notification" in window&&Notification.permission==="denied"?" · bloccate nel browser: sbloccale dal lucchetto":"")),
    notificheLocali()&&"Notification" in window&&Notification.permission==="default"?el("div",{class:"row"},el("button",{type:"button",onclick:()=>Notification.requestPermission().then(()=>disegna())},"Attiva le notifiche su questo dispositivo")):null,
    el("div",{class:"row"},el("button",{class:"pri",type:"button",onclick:()=>{localStorage.setItem(NT.ora,ora.value||"08:30");localStorage.setItem(NT.prima,String(parseInt(prima.value,10)||0));
@@ -138,7 +138,7 @@ let apertoDaNotifica=false;
  if(id){apertoDaNotifica=true;setTimeout(async()=>{if(p.get("fatto")==="romolo")await segnaFattoDaRomolo(id);const i=vivi(items).find(x=>x.id===id);
   if(i){tab=i.fatta?"Fatte":"Scadenze";$("#search").value=i.cosa.slice(0,40);render();vaiAmbiente(2);status((i.fatta?"Fatta: ":"")+i.cosa)}},400);
   window.history.replaceState(null,"",location.pathname)}}
-// Microfono acceso all'apertura (e quando torni all'app dopo un po', es. "Ok Google, apri Il mio assistente")
+// Microfono acceso all'apertura (e quando torni all'app dopo un po', es. "Ok Google, apri Campania Gas")
 function micDaSolo(){if(!apriMic||busy||listening||!$("#settings").hidden)return;vaiAmbiente(1);micAutomatico=true;apriMic()}
 {const p=new URLSearchParams(location.search);const forza=p.get("parla")==="1";if(forza)window.history.replaceState(null,"",location.pathname);
  if((forza||micAuto())&&!apertoDaNotifica)setTimeout(micDaSolo,700);

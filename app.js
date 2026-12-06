@@ -148,6 +148,32 @@ function storicoContatti(p){const ev=[];
  if(p.sentito)ev.push({q:p.sentito,t:"Sentito"});
  return ev.filter(e=>e.q&&e.q<=Date.now()+6e4).sort((a,b)=>b.q-a.q)}
 const daDire=p=>(p&&p.dadire||[]).filter(d=>d&&d.testo);
+// ---------- Diario automatico: a fine giornata l'app scrive da sola cosa è successo ----------
+const nelGiorno=(q,d)=>q&&iso(new Date(q))===d;
+function attivitaDelGiorno(d){const r=vivi(items);
+ const segnate=r.filter(i=>nelGiorno(i.creata,d));const fatte=r.filter(i=>i.fatta&&nelGiorno(i.agg,d));
+ const cambiate=r.flatMap(i=>(i.storia||[]).filter(s=>nelGiorno(s.q,d)&&s.cosa!=="fatta").map(s=>({cosa:i.cosa,cambio:s.cosa,perche:s.perche})));
+ const appuntamenti=r.filter(i=>i.tipo==="appuntamento"&&i.scadenza===d).map(i=>(i.ora?i.ora+" ":"")+i.cosa);
+ const noteG=vivi(note).filter(n=>!n.auto&&nelGiorno(n.creata,d)).map(n=>n.testo);
+ const magazzino=vivi(articoli).flatMap(a=>(a.mov||[]).filter(m=>nelGiorno(m.q,d)&&m.d).map(m=>a.nome+" "+(m.d>0?"+":"")+m.d));
+ const obiett=vivi(obiettivi).flatMap(o=>(o.agg_obiettivo||[]).filter(a=>nelGiorno(a.q,d)).map(a=>o.nome+" "+a.avanzamento+"%"+(a.testo?" ("+a.testo+")":"")));
+ return {segnate,fatte,cambiate,appuntamenti,note:noteG,magazzino,obiettivi:obiett}}
+function testoDiario(a){const nome=i=>i.cosa+(i.persona?" ("+i.persona+")":"");const f=[];
+ if(a.appuntamenti.length)f.push("Appuntamenti: "+a.appuntamenti.join("; "));
+ if(a.fatte.length)f.push("Fatte: "+a.fatte.map(i=>nome(i)+(i.chi?" [la faceva "+i.chi+"]":"")).join("; "));
+ if(a.segnate.length)f.push("Segnate: "+a.segnate.map(nome).join("; "));
+ if(a.cambiate.length)f.push("Cambiate: "+a.cambiate.map(c=>c.cosa+": "+c.cambio+(c.perche?" (perché "+c.perche+")":"")).join("; "));
+ if(a.note.length)f.push("Note: "+a.note.join("; "));
+ if(a.obiettivi.length)f.push("Obiettivi: "+a.obiettivi.join("; "));
+ if(a.magazzino.length)f.push("Magazzino: "+a.magazzino.join(", "));
+ return f.join("\n")}
+async function faiDiario(d,forza){const a=attivitaDelGiorno(d);const tot=a.segnate.length+a.fatte.length+a.cambiate.length+a.note.length+a.magazzino.length+a.obiettivi.length;
+ const id="diario-"+d;const c=note.find(n=>n.id===id);if(!tot||(c&&!forza&&!c.eliminata))return c||null;if(c&&c.eliminata&&!forza)return null;
+ const g=new Date(d+"T12:00").toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"});
+ const n={id,auto:true,diario:true,testo:`Giornata di ${g}: ${[a.fatte.length&&a.fatte.length+(a.fatte.length>1?" fatte":" fatta"),a.segnate.length&&a.segnate.length+(a.segnate.length>1?" segnate":" segnata"),a.cambiate.length&&a.cambiate.length+(a.cambiate.length>1?" cambiate":" cambiata"),a.note.length&&a.note.length+(a.note.length>1?" note":" nota")].filter(Boolean).join(", ")||"poche novità"}`,trascrizione:testoDiario(a),legati:[],ditta:"",contratto:"",polo:"",creata:new Date(d+"T20:00").getTime()};
+ if(c&&!c.eliminata&&c.trascrizione===n.trascrizione)return c;await save("note",n);return n}
+async function chiudiGiornate(){if(!loaded)return;for(let k=7;k>=1;k--){try{await faiDiario(iso(new Date(Date.now()-k*864e5)))}catch(e){console.error(e)}}}
+const eGiornata=t=>/(com'?\s?è andata|chiudi (la )?giornata|cosa ho fatto oggi|diario di oggi|riassunto di oggi)/i.test(t);
 // ---------- Buongiorno: tutto quello che serve sapere stamattina, calcolato qui (funziona anche senza IA) ----------
 const ePerBuongiorno=t=>/\b(buon ?giorno|riepilogo|briefing)\b/i.test(t);
 const nomeGiorno=d=>d===0?"oggi":d===1?"domani":new Date(Date.now()+d*864e5).toLocaleDateString("it-IT",{weekday:"long"});
@@ -223,7 +249,7 @@ async function sincronizza(){
    if(gid)await gh("/gists/"+gid,{method:"PATCH",body:JSON.stringify({files:{[GIST_FILE]:{content:body}}})});
    else{const g=await gh("/gists",{method:"POST",body:JSON.stringify({description:"Dati de Il mio assistente (non cancellare)",public:false,files:{[GIST_FILE]:{content:body}}})});gid=g.id}
   }
-  localStorage.setItem(K.gist,gid);localStorage.setItem(K.sync,Date.now());
+  localStorage.setItem(K.gist,gid);localStorage.setItem(K.sync,Date.now());setTimeout(chiudiGiornate,1000);
   syncMsg("Sincronizzato alle "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}));
  }catch(e){console.error(e);syncMsg(e.status===401?"Sincronizzazione: GitHub dice che il codice non è valido o è scaduto (errore 401). Ricrealo e incollalo nelle impostazioni.":(e.status===403||e.status===404)?"Sincronizzazione: il codice GitHub non ha il permesso per i Gist (errore "+e.status+"). Ricrealo spuntando \"gist\".":"Sincronizzazione non riuscita ("+(e.status?"errore "+e.status:"rete")+"), riprovo più tardi.")}
  finally{syncing=false;if(ancora)setTimeout(sincronizza,500)}
@@ -379,6 +405,7 @@ async function ask(){
  if(ePerBuongiorno(text)&&!foto.length&&(!haIA()||!navigator.onLine)){$("#text").value="";bubble(text,true);const b=testoBuongiorno();bubble(b);say(b,()=>pulisciChat(30000));if(!speakOn)pulisciChat(30000);return}
  if(!haIA()){bubble("Mi manca almeno una chiave delle IA: incollala nel pannello Chiavi e poi premi di nuovo Invia.");pannelloChiavi();return}
  if(!navigator.onLine){bubble("Sei senza rete: ho tenuto il testo e lo invio da solo appena torna la connessione.");attesaRete=true;return}
+ if(eGiornata(text))await faiDiario(today(),true);
  busy=true;$("#send").disabled=true;$("#text").value="";const bu=bubble(text,true);if(foto.length)bu.prepend(el("div",{class:"miniature"},...foto.map(f=>el("img",{src:f.url,alt:"foto"}))));status("Sto pensando…");zitto();
  const undo=[],lines=[];
  try{
@@ -397,7 +424,7 @@ Fatte negli ultimi 14 giorni: ${JSON.stringify(fatteRecenti)}
 Note e decisioni ricordate (le più recenti): ${JSON.stringify(ultime(vivi(note),40).map(n=>({id:n.id,...breveN(n)})))}
 COLLEGAMENTI di ciò che è nominato nel messaggio (persone, ditte, cantieri, con tutto quello che li riguarda, anche lo storico): ${JSON.stringify(dossier(text))}
 Conversazione recente: ${JSON.stringify(history.slice(-8))}
-${ePerBuongiorno(text)?`BUONGIORNO (già calcolato dall'app, usa questi dati): ${JSON.stringify(buongiorno())}
+${eGiornata(text)?`GIORNATA DI OGGI (già calcolata dall'app, salvata nel diario): ${testoDiario(attivitaDelGiorno(today()))||"nessuna attività segnata"}\n`:""}${ePerBuongiorno(text)?`BUONGIORNO (già calcolato dall'app, usa questi dati): ${JSON.stringify(buongiorno())}
 `:""}Nuovo messaggio (può venire da dettatura, con errori): ${JSON.stringify(text)}${foto.length?`
 FOTO ALLEGATE: ${foto.length}. Sono foto di fogli, appunti, tabelle, documenti o lavagne. Leggile con molta attenzione, anche se scritte a mano: nomi di cantieri e vie, comuni, date (inizio lavori, scadenze), numeri di contratto e di PDR, tipi di gruppo (GRF1, GRF2, GRFD…), quantità, persone. In "foto_testo" scrivi una trascrizione ordinata e breve di quello che c'è (punti separati da a capo). Poi crea le azioni giuste: una "nuova" per ogni cosa da fare (affidata a chi dice l'utente, es. "Romolo, questi sono i compiti" = "chi":"Romolo" per ognuna), "cantiere" per i cantieri e i loro dati, "magazzino" per i materiali contati. Se la foto non si legge bene dillo e chiedi.`:""}
 Rispondi SOLO con JSON: {"azioni":[{"tipo":"nuova"|"completa"|"modifica"|"riapri"|"elimina"|"contatto"|"cantiere"|"rinnovo"|"magazzino"|"nota"|"dadire"|"obiettivo"|"mostra","id":"","persona":"","con":"","polo":"","tipo_data":"scadenza"|"appuntamento","cosa":"","contratto":"","scadenza":"AAAA-MM-GG","ora":"HH:MM","telefono":"","ruolo":"","azienda":"","squadra":"","nome":"","categoria":"","numero":"","attivita":"","note":"","testo":"","perche":"","oggetto":"","nome_nuovo":"","togli_polo":"","aggiorna":false,"pagina":"","cerca":"","inizio":"AAAA-MM-GG","fine":"AAAA-MM-GG","importo":"","speso":"","quantita_cambio":0,"quantita_totale":"","scorta_minima":"","codice":"","unita":"","diario":false,"chi":"","avanzamento":"","priorita":"","fatto":false,"sentito":false}],"risposta":"","domanda":false,"foto_testo":""}
@@ -431,6 +458,7 @@ Regole:
 - CONTRATTI, QUANTO È STATO USATO: "sul contratto Napoli abbiamo contabilizzato 120 mila", "siamo a 80.000 euro" = "cantiere" con "id"/"nome", "aggiorna":true e "speso" (solo cifre, totale contabilizzato finora). Se la percentuale usata supera l'80% o il contratto scade entro 60 giorni, dillo.
 - PRIORITÀ ("priorita"): "è urgente", "subito", "corre", "prima di tutto" = "subito"; "entro oggi", "oggi stesso" = "oggi" (e "scadenza" di oggi); "solo per sapere", "per conoscenza", "ti informo che" = "info" (cosa da sapere, senza niente da fare). Se non lo dice lascia vuoto. Per cambiarla usa "modifica" con "id" e "priorita" ("normale" per toglierla). Alle domande "cosa è urgente?" rispondi con quelle "subito", poi "oggi".
 - DA DIRE: "quando sento Rossi ricordami di chiedergli il DURC", "la prossima volta che chiamo Papaleo devo dirgli…" = azione "dadire" con "persona" (nome completo da Rubrica) e "testo" (breve). "Gliel'ho detto", "ho chiesto a Rossi del DURC" = "dadire" con "persona", "testo" (la cosa detta, o vuoto se ha detto tutto) e "fatto":true. Quando l'utente segna una telefonata o una cosa con una persona che in Rubrica ha "da_dire", ricordagliele nella risposta. "Ho sentito Rossi" senza altro = "contatto" con "persona" e "sentito":true. Alle domande "da quanto non sento…?" rispondi con le date dei COLLEGAMENTI.
+- GIORNATA: "com'è andata oggi?", "chiudi la giornata" = rispondi senza azioni con un riassunto parlato del blocco GIORNATA DI OGGI (cosa hai fatto, cosa è arrivato, cosa è cambiato), 3-6 frasi; l'app lo ha già salvato nel diario. Ogni sera l'app scrive da sola il diario della giornata.
 - DIARIO: "oggi è successo…", "segna nel diario…", "oggi ho chiesto a Romolo di…" = azione "nota" con "diario":true, "testo" breve e chiaro, "persona"/"con"/"azienda"/"contratto"/"polo" collegati. Se contiene anche una cosa da fare, crea anche la "nuova". Alle domande "cosa è successo oggi / questa settimana / con X?" rispondi usando note e diario.
 - A CHI È AFFIDATA ("chi"): il responsabile è SEMPRE l'utente (Francesco): gestisce lui tutto, e anche voi due, cioè te (l'assistente dell'app) e Romolo. Tu aiuti sia lui sia Romolo e tieni tutto sincronizzato e sotto controllo. "chi" dice solo a chi ha affidato l'esecuzione. Vuoto = la fa lui stesso. "Romolo" = Romolo, il suo assistente in carne e ossa a cui dà compiti ("Romolo deve fare…", "dillo a Romolo", "l'ho fatta fare a Romolo", "la sta curando Romolo"): la cosa resta dell'utente (stesso polo, persona, scadenza) ma "chi":"Romolo". "Assistente" = TU, l'assistente dell'app ("fallo tu", "occupatene tu", "ricordatelo tu"). Per riassegnare una cosa esistente usa "modifica" con "id" e "chi" (per toglierla a Romolo "chi":"io"). Lo stato di avanzamento ("Romolo ha fatto metà", "manca il DURC", "è in attesa della firma") va in "avanzamento" con "modifica" (frase breve). Alle domande "cosa sta facendo Romolo?", "a che punto è Romolo?", "cosa deve fare Romolo questa settimana?" rispondi con le richieste aperte che hanno "chi":"Romolo" (scadenze, avanzamento, da quanto gliele hai date); "a che punto sei?", "cosa devi fare tu?" = quelle con "chi":"Assistente". Se una cosa per Romolo non ha scadenza, va bene lo stesso.
 - SEI TU CHE COMANDI TUTTA L'APP: l'utente non deve mai toccare le pagine, puoi fare tutto a voce. Sposta un appuntamento o una scadenza = "modifica" (id, nuova "scadenza"/"ora", "perche" se detto). Cambia polo, persona, oggetto = "modifica". Ha fatto = "completa"; "riaprila", "non era fatta" = "riapri" (id). Cancella/togli = "elimina" con "oggetto": "richiesta"|"persona"|"cantiere"|"nota"|"obiettivo" e "id" (per persona o cantiere anche solo "nome"); chiedi conferma (domanda:true) prima di eliminare una persona o un cantiere, non per una richiesta. Persone: aggiungi o cambia ruolo, ditta, telefono, polo con "contatto"; rinomina con "nome_nuovo"; per toglierla da un polo usa "togli_polo". Cantieri e contratti: per cambiare dati esistenti usa "cantiere" con "id" (o "nome") e "aggiorna":true, "nome_nuovo" per rinominare. Note: "nota" per aggiungere, "elimina" per toglierle. Se chiede di vedere qualcosa ("aprimi il calendario", "fammi vedere la rubrica", "mostrami le cose di Papaleo") usa "mostra" con "pagina" (una di ${JSON.stringify(PAGINE)}) e, se serve, "cerca" (testo da cercare). Puoi mettere più azioni insieme.
@@ -571,7 +599,7 @@ function card(i){
 function cardNota(n){const chi=[...(n.legati||[]),n.ditta,n.contratto,n.polo].filter(Boolean).join(" · ");
  const c=el("div",{class:"it nota"},el("div",{},el("strong",{class:"conico"},ico(n.foto&&n.foto.length?"camera":n.diario?"book":"note"),n.testo)),
   n.foto&&n.foto.length?(()=>{const b=el("div",{class:"miniature"});miniatureNota(n,b);return b})():null,
-  n.trascrizione?el("details",{class:"trasc"},el("summary",{},"Cosa c'è scritto"),el("div",{class:"meta",style:"white-space:pre-wrap"},n.trascrizione)):null,n.perche?el("div",{class:"meta perche"},"Perché: "+n.perche):null,el("div",{class:"meta"},[chi,"il "+when(n.creata)].filter(Boolean).join(" · ")));
+  n.trascrizione?el("details",{class:"trasc"},el("summary",{},n.auto?"Dettagli della giornata":"Cosa c'è scritto"),el("div",{class:"meta",style:"white-space:pre-wrap"},n.trascrizione)):null,n.perche?el("div",{class:"meta perche"},"Perché: "+n.perche):null,el("div",{class:"meta"},[chi,"il "+when(n.creata)].filter(Boolean).join(" · ")));
  let sure=false;const del=el("button",{onclick:()=>{if(!sure){sure=true;del.textContent="Confermi?";return}safe(()=>remove("note",n.id))}},"Elimina");c.append(el("div",{class:"row"},del));return c}
 const key=i=>({subito:"0",oggi:"1",info:"3"}[i.priorita]||"2")+(i.scadenza||"9999")+(i.ora||"99");
 // Icone semplici disegnate a linee per la barra in basso
@@ -852,7 +880,7 @@ try{const m=location.hash.match(/rubrica=([^&]+)/);if(m){const lista=JSON.parse(
  const pers=lista.map(a=>({id:"org"+parole(a[0]).join(""),nome:a[0],ruolo:a[1]||"",azienda:a[2]||"",poli:a[3]||[],polo:(a[3]||[])[0]||"",telefono:"",alias:a[4]||[]}));
  const r=importaPersone(pers);salvaLocale();tab="Rubrica";setTimeout(()=>{status(`Rubrica caricata: ${r.nuove} contatti nuovi, ${r.aggiornate} completati.`);pianificaSync()},500);
  window.history.replaceState(null,"",location.pathname+location.search)}}catch(e){console.error(e)}
-loaded=true;render();microfono();
+loaded=true;render();microfono();chiudiGiornate();setInterval(chiudiGiornate,36e5);
 if(!haIA()){status("Primo avvio: tocca la chiave accanto alla ricerca e incolla almeno una chiave delle IA.");pannelloChiavi()}
 if(conf(K.tok))sincronizza();
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")sincronizza()});

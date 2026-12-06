@@ -326,3 +326,11 @@ button.mini{padding:4px 10px;font-size:13px;min-height:32px}
 }
 .gr{grid-template-columns:minmax(100px,150px) 1fr 112px}.gr .gn{text-align:right}
 @media(max-width:699px){.quadro .stats{grid-template-columns:repeat(3,1fr);gap:8px}.stat{padding:10px}.stat .num{font-size:24px}.stat .lab,.stat .sotto{font-size:12px}.gr{grid-template-columns:minmax(90px,120px) 1fr 96px;gap:8px;font-size:13px}}
+
+/* Moduli PDF e firma col dito */
+.moduli{margin-top:8px}
+canvas.firma{width:100%;aspect-ratio:3/1;background:#fff;border-radius:14px;border:1px dashed var(--line);touch-action:none;display:block;margin-top:8px}
+.firmarow{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}.firmarow>span{font-size:13px;color:var(--mut)}
+.firma-mini{flex:1;min-width:120px;height:48px;display:flex;align-items:center}.firma-mini img{max-height:48px;max-width:100%;background:#fff;border-radius:8px}
+.campi label.manca input,.campi label.manca select{box-shadow:0 0 0 2px var(--warn)}
+.campi{max-height:46vh;overflow-y:auto}

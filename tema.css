@@ -282,3 +282,9 @@ h2 .conta{margin-left:8px;font-size:13px;font-weight:400;color:var(--mut);font-v
 .dadire .meta.vuoto,.meta.st .q{color:var(--mut)}
 .meta.st{display:flex;gap:10px}.meta.st .q{flex:none;width:44px;font-variant-numeric:tabular-nums}
 button.mini{padding:4px 10px;font-size:13px;min-height:32px}
+
+/* Priorità: una sola etichetta piccola, solo quando serve */
+.chip.prio{display:table;font-size:12px;font-weight:600;border-radius:999px;padding:2px 8px;margin-bottom:4px}
+.chip.prio.subito{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.chip.prio.oggi{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.chip.prio.info{background:var(--soft,var(--bg));color:var(--mut)}

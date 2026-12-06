@@ -261,7 +261,7 @@ function scegliVoce(){const v=speechSynthesis.getVoices().filter(v=>v.lang&&v.la
 if("speechSynthesis" in window){scegliVoce();speechSynthesis.onvoiceschanged=scegliVoce}
 function zitto(){if("speechSynthesis" in window)speechSynthesis.cancel()}
 function say(t,dopo){if(!speakOn||!("speechSynthesis" in window)){if(dopo)setTimeout(dopo,300);return}zitto();const u=new SpeechSynthesisUtterance(t.slice(0,1500));u.lang="it-IT";if(voceIt)u.voice=voceIt;if(dopo){let fatto=false;const go=()=>{if(!fatto){fatto=true;setTimeout(dopo,250)}};u.onend=go;u.onerror=go}speechSynthesis.speak(u)}
-let apriMic=null,daVoce=false;
+let apriMic=null,daVoce=false,micAutomatico=false;
 
 // ---------- Modulo manuale ----------
 function form(d={},title="Controlla e salva"){
@@ -793,7 +793,7 @@ function impostazioni(){
  const inp=(k,ph)=>{const i=el("input",{type:"text",placeholder:ph,autocomplete:"off",autocapitalize:"off",spellcheck:"false","data-lpignore":"true",name:"x"+Math.random().toString(36).slice(2),style:"-webkit-text-security:disc"});i.value=conf(k);i.dataset.orig=i.value;return i};
  const tok=inp(K.tok,"Facoltativo: codice GitHub (ghp_…)");
  const f=el("form",{class:"box",autocomplete:"off"},el("strong",{},"Impostazioni"),
-  el("div",{class:"row"},el("button",{type:"button",onclick:()=>{s.hidden=true;pannelloChiavi()}},"Chiavi delle IA"),el("button",{type:"button",onclick:()=>{s.hidden=true;pannelloUso()}},"Consumi")),
+  el("div",{class:"row"},el("button",{type:"button",onclick:()=>{s.hidden=true;pannelloChiavi()}},"Chiavi delle IA"),el("button",{type:"button",onclick:()=>{s.hidden=true;pannelloUso()}},"Consumi"),el("button",{type:"button",onclick:()=>{if(typeof pannelloNotifiche==="function")pannelloNotifiche()}},"Notifiche e Romolo")),
   el("small",{},"Gemini, OpenRouter, Groq, SambaNova e Cohere: le chiavi restano solo su questo dispositivo."),
   el("label",{},"Sincronizzazione telefono/PC",tok),el("small",{},"Con un codice GitHub che può solo gestire i Gist, i dati restano uguali su tutti i dispositivi. Usa lo stesso codice su telefono e PC."),
   el("div",{class:"row"},el("button",{class:"pri",type:"submit"},"Salva"),el("button",{type:"button",onclick:()=>s.hidden=true},"Chiudi")),
@@ -808,7 +808,7 @@ function impostazioni(){
  s.replaceChildren(f);s.hidden=false}
 function scarica(nome,testo,tipo){const a=el("a",{href:URL.createObjectURL(new Blob([testo],{type:tipo})),download:nome});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function linkConfig(){
- const c=btoa(unescape(encodeURIComponent(JSON.stringify({k:conf(K.key),t:conf(K.tok),m:conf(K.model),o:conf(IA_K.okey),g:conf(IA_K.gkey),s:conf(IA_K.skey),c:conf(IA_K.ckey)}))));
+ const c=btoa(unescape(encodeURIComponent(JSON.stringify({k:conf(K.key),t:conf(K.tok),m:conf(K.model),o:conf(IA_K.okey),g:conf(IA_K.gkey),s:conf(IA_K.skey),c:conf(IA_K.ckey),nf:conf("ass_ntfy_f"),nr:conf("ass_ntfy_r"),no:conf("ass_ntfy_ora")}))));
  const u=location.origin+location.pathname+"#cfg="+encodeURIComponent(c);
  try{await navigator.clipboard.writeText(u);status("Link copiato. Incollalo nel browser dell'altro dispositivo.")}catch(e){prompt("Copia questo link:",u)}}
 function esportaBackup(){scarica(`assistente-backup-${today()}.json`,JSON.stringify({richieste:items,persone:people,cantieri,note,articoli,obiettivi,poli:poliExtra}),"application/json")}
@@ -835,12 +835,12 @@ function microfono(){
  const avvia=()=>{rec=new SR();rec.lang="it-IT";rec.continuous=true;rec.interimResults=true;
   rec.onresult=ev=>{let fin="",par="";for(let i=ev.resultIndex;i<ev.results.length;i++){const r=ev.results[i];r.isFinal?fin+=r[0].transcript:par+=r[0].transcript}
    if(fin)base=(base+" "+fin).trim();$("#text").value=(base+" "+par).trim();wait()};
-  rec.onerror=ev=>{if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){auto=false;listening=false;ui();status("Permesso microfono negato: attivalo dalle impostazioni del sito in Chrome.")}};
+  rec.onerror=ev=>{if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){auto=false;listening=false;ui();status(micAutomatico?"Tocca Parla per parlare.":"Permesso microfono negato: attivalo dalle impostazioni del sito in Chrome.")}micAutomatico=false};
   rec.onend=()=>{if(auto){try{rec.start()}catch(e){}}else{listening=false;ui()}}; // Android chiude spesso da solo: riapro finché non c'è la pausa
   rec.start()};
  apriMic=()=>{zitto();base=$("#text").value.trim();auto=true;listening=true;ui();status("Ti ascolto…");
   try{avvia();clearTimeout(t);t=setTimeout(fine,7000)}catch(e){auto=false;listening=false;ui();status("Microfono non disponibile: usa quello della tastiera.")}};
- m.onclick=()=>{if(listening){daVoce=false;fine();return}if(busy)return;apriMic()};
+ m.onclick=()=>{micAutomatico=false;if(listening){daVoce=false;fine();return}if(busy)return;apriMic()};
 }
 
 // ---------- Avvio ----------
@@ -892,7 +892,7 @@ let ambiente=1;
 {const cs=$("#search");const riga=el("div",{class:"cercariga"});cs.replaceWith(riga);riga.append(cs,el("button",{id:"bkey",type:"button","aria-label":"Chiavi delle IA",onclick:pannelloChiavi},ico("key")),el("button",{id:"buso",type:"button","aria-label":"Consumi delle IA",onclick:pannelloUso},ico("chart"),el("span",{},String(usoOggi().n))))}
 // Link di configurazione: #cfg=... salva chiave e codice in un colpo (utile se il browser cancella i dati alla chiusura)
 try{const m=location.hash.match(/cfg=([^&]+)/);if(m){const c=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
- if(c.k)localStorage.setItem(K.key,c.k);if(c.t){if(c.t!==conf(K.tok))localStorage.removeItem(K.gist);localStorage.setItem(K.tok,c.t)}if(c.m)localStorage.setItem(K.model,c.m);for(const [x,k] of [["o",IA_K.okey],["g",IA_K.gkey],["s",IA_K.skey],["c",IA_K.ckey]])if(c[x])localStorage.setItem(k,c[x]);
+ if(c.k)localStorage.setItem(K.key,c.k);if(c.t){if(c.t!==conf(K.tok))localStorage.removeItem(K.gist);localStorage.setItem(K.tok,c.t)}if(c.m)localStorage.setItem(K.model,c.m);for(const [x,k] of [["o",IA_K.okey],["g",IA_K.gkey],["s",IA_K.skey],["c",IA_K.ckey]])if(c[x])localStorage.setItem(k,c[x]);for(const [x,k] of [["nf","ass_ntfy_f"],["nr","ass_ntfy_r"],["no","ass_ntfy_ora"]])if(c[x])localStorage.setItem(k,c[x]);
  window.history.replaceState(null,"",location.pathname+location.search)}}catch(e){}
 caricaLocale();
 if(!localStorage.getItem("ass_lazio_sud")){const L="Polo Lazio",N="Polo Lazio Sud",t=Date.now(); // rinomina una volta sola, anche nei dati sincronizzati

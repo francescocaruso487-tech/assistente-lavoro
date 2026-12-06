@@ -334,3 +334,7 @@ canvas.firma{width:100%;aspect-ratio:3/1;background:#fff;border-radius:14px;bord
 .firma-mini{flex:1;min-width:120px;height:48px;display:flex;align-items:center}.firma-mini img{max-height:48px;max-width:100%;background:#fff;border-radius:8px}
 .campi label.manca input,.campi label.manca select{box-shadow:0 0 0 2px var(--warn)}
 .campi{max-height:46vh;overflow-y:auto}
+/* v49 pannello Notifiche e Romolo */
+#settings .chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin-top:10px}#settings .chk input{width:auto;margin-top:3px}
+#settings a.btn{display:inline-flex;align-items:center;padding:8px 14px;border-radius:10px;background:var(--acc);color:#fff;text-decoration:none;font-size:14px}
+#settings details summary{font-size:13px;color:var(--acc);cursor:pointer;margin-top:10px}

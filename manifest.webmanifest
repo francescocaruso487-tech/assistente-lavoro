@@ -10,6 +10,9 @@
   "orientation": "any",
   "background_color": "#f2f2f6",
   "theme_color": "#f2f2f6",
+  "shortcuts": [
+    {"name": "Parla all'assistente", "short_name": "Parla", "url": "./?parla=1", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]}
+  ],
   "icons": [
     {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
     {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},

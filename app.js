@@ -362,7 +362,7 @@ async function apply(actions,undo,lines){
    if(d.contratto){const c=trovaCantiere(d.contratto);if(c){d.contratto=c.nome;if(!d.polo&&c.polo)d.polo=c.polo}}
    if(d.con)d.con=d.con.split(/,| e /).map(n=>n.trim()).filter(Boolean).map(n=>(trovaPersona(n)||{nome:n}).nome).join(", ");
    if(!d.cosa)continue;let altra=d.altra;delete d.altra;
-   if(!altra&&!d.polo&&x.ruolo===ALTRA&&d.persona){const az=String(x.azienda||d.persona).trim();const np=await assicuraPersona(d.persona,"","",undo);if(np){const pr=vivi(people).find(z=>z.id===np.id)||np;if(pr.ruolo!==ALTRA){await save("persone",{...pr,ruolo:ALTRA,azienda:pr.azienda||az});undo.push(()=>save("persone",pr))}altra=az}}if(!d.polo&&!altra){lines.push(`Non segnato, manca il polo/UT: ${d.cosa}${d.persona?" ("+d.persona+")":""}`);continue}
+   if(!altra&&!d.polo&&x.ruolo===ALTRA&&d.persona){const az=String(x.azienda||d.persona).trim();const np=await assicuraPersona(d.persona,"","",undo);if(np){const pr=vivi(people).find(z=>z.id===np.id)||np;if(pr.ruolo!==ALTRA){await save("persone",{...pr,ruolo:ALTRA,azienda:pr.azienda||az});undo.push(()=>save("persone",pr))}altra=az}}
    if(d.chi==="-")d.chi="";if(d.priorita==="-")d.priorita="";const o={persona:"",con:"",contratto:"",scadenza:"",ora:"",chi:"",...d,id:newId(),creata:Date.now(),fatta:false};if(o.chi)o.assegnata=Date.now();
    await save("richieste",o);undo.push(()=>remove("richieste",o.id));
    if(o.persona)await assicuraPersona(o.persona,o.polo,"",undo);

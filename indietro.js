@@ -22,7 +22,7 @@
     const f = finestre();
     if (f.length) { f[f.length - 1].remove(); return true; }
     const m = menuChi(); if (m) { m.remove(); return true; }
-    if (impostazioniAperte()) { $("#settings").hidden = true; return true; }
+    if (impostazioniAperte()) { if ($("#settings").dataset.sotto) impostazioni(true); else $("#settings").hidden = true; return true; }
     if (ambiente === 2) {
       const p = pagine.pop();
       if (p && p !== tab && PAGINE.includes(p)) { inRitorno = true; vaiPagina(p, -1); ultima = tab; inRitorno = false; return true; }

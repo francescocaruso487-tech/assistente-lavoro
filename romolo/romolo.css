@@ -60,3 +60,12 @@ nav#nav button.sel{background:var(--soft);color:var(--acc)}
 nav#nav button{position:relative}#quanti:empty{display:none}#quanti{position:absolute;top:4px;right:calc(50% - 26px);font-size:11px;background:var(--bad);color:#fff;border-radius:999px;padding:0 6px}
 .primo{max-width:520px;margin:30px auto;background:var(--card);border-radius:var(--r);padding:22px;box-shadow:var(--ombra)}
 .primo h2{margin-top:0}
+
+/* Grafica "Centro di comando", uguale ad Agenda Gas (scelta di Francesco, 2026-12-08) */
+:root,html{--bg:#0a111d;--card:#111b2e;--ink:#e6edf7;--mut:#8ea0ba;--line:#1f2d47;--acc:#38bdf8;--onacc:#04121f;--bad:#ff7a7a;--warn:#fbbf24;--ok:#22c55e;--soft:#13263f;--ombra:0 0 0 1px #1f2d47;color-scheme:dark}
+body{background:radial-gradient(120% 55% at 50% 0%,#14233d 0%,#0a111d 62%) fixed #0a111d}
+.fatto{background:#16a34a;color:#fff;box-shadow:0 0 22px rgba(34,197,94,.35)}
+.compito.subito{box-shadow:inset 4px 0 0 var(--bad),var(--ombra),0 0 24px rgba(255,122,122,.08)}
+nav#nav{background:color-mix(in srgb,var(--card) 92%,transparent);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+nav#nav button.sel{background:#13263f;color:var(--acc)}
+.gg .n{background:#16a34a}

@@ -132,7 +132,7 @@ function pannelloNotifiche(){
    chk(NT.mic,micAuto(),"Microfono acceso quando apro l'app (per «Ok Google, apri Agenda Gas»)"),
    chk(NT.locali,notificheLocali(),"Mostra le notifiche anche da questa app (consigliato sul PC)"+("Notification" in window&&Notification.permission==="denied"?" · bloccate nel browser: sbloccale dal lucchetto":"")),
    notificheLocali()&&"Notification" in window&&Notification.permission==="default"?el("div",{class:"row"},el("button",{type:"button",onclick:()=>Notification.requestPermission().then(()=>disegna())},"Attiva le notifiche su questo dispositivo")):null,
-   el("div",{class:"row"},el("button",{class:"pri",type:"button",onclick:()=>{localStorage.setItem(NT.ora,ora.value||"08:30");localStorage.setItem(NT.prima,String(parseInt(prima.value,10)||0));
+   el("div",{class:"row"},el("button",{class:"pri",type:"button",onclick:()=>{setPref(NT.ora,ora.value||"08:30");setPref(NT.prima,String(parseInt(prima.value,10)||0));
      localStorage.removeItem(NT.inviati);pianificaNotifiche();s.hidden=true;status("Notifiche salvate.")}},"Salva"),
     el("button",{type:"button",onclick:()=>s.hidden=true},"Chiudi")),
    el("details",{},el("summary",{},"Cambia i canali"),el("small",{},"Solo se qualcuno ha scoperto il nome. Poi vanno riaggiunti in ntfy su tutti i telefoni e sul PC rifai il link di configurazione."),

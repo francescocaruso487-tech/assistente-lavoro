@@ -10,6 +10,7 @@ const conf = k => (localStorage.getItem(k)||"").trim();
 
 // Icone a linea (stile lucide, 1.5): una sola famiglia per tutta l'app, al posto delle emoji.
 const ICO={key:'<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',chart:'<path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/>',camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/>',bot:'<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4H8M2 14h2M20 14h2M15 13v2M9 13v2"/>',cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/>',building:'<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/>',alert:'<path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3"/><path d="M12 9v4M12 17h.01"/>',book:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',note:'<path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5z"/><path d="M15 3v6h6"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>'};
+Object.assign(ICO,{speaker:'<path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>',speakeroff:'<path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="m17 9.5 5 5M22 9.5l-5 5"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/>',contrast:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>',sync:'<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 12a8 8 0 0 1-14 5.3L4 15M20 4v5h-5M4 20v-5h5"/>',download:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',send:'<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>'});
 function ico(n,cl){const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");s.setAttribute("class","ico"+(cl?" "+cl:""));s.setAttribute("aria-hidden","true");s.innerHTML=ICO[n]||"";return s}
 function el(t,a={},...c){const e=document.createElement(t);for(const[k,v]of Object.entries(a)){if(k.startsWith("on"))e[k]=v;else if(k==="class")e.className=v;else e.setAttribute(k,v)}e.append(...c.filter(x=>x!=null&&x!==false));return e}
 const vivi = l => l.filter(x=>!x.eliminata);
@@ -21,6 +22,17 @@ const poli=()=>{const l=poliTutti();const out=[];for(const p of l.filter(x=>!UT_
 const soloPoli=()=>poli().filter(p=>!UT_DI[p]);
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const today=()=>iso(new Date());
+// Preferenze uguali su tutti i dispositivi: viaggiano con la sincronizzazione (vince l'ultima cambiata)
+const PREF=["ass_aspetto","ass_ntfy_ora","ass_ntfy_prima"];
+function prefLocali(){const v={};for(const k of PREF){const x=localStorage.getItem(k);if(x!=null)v[k]=x}return{v,agg:Number(localStorage.getItem("ass_pref_agg")||0)}}
+function setPref(k,val){localStorage.setItem(k,val);localStorage.setItem("ass_pref_agg",String(Date.now()));pianificaSync()}
+function applicaPref(p){if(!p||!p.v)return;const l=prefLocali();
+ if((p.agg||0)>l.agg||(l.agg===0&&JSON.stringify(p.v)!==JSON.stringify(l.v))){for(const k of PREF)if(p.v[k]!=null)localStorage.setItem(k,p.v[k]);localStorage.setItem("ass_pref_agg",String(p.agg||0));applicaAspetto()}}
+function applicaAspetto(){const a=localStorage.getItem("ass_aspetto")||"scuro",d=a==="scuro"||(a==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);
+ document.documentElement.classList.toggle("scuro",d);document.documentElement.classList.toggle("chiaro",!d);
+ document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.content=d?"#0a111d":"#f4f4f6")}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",applicaAspetto);
+function aggiornaVoce(){const b=$("#voice");if(!b)return;b.replaceChildren(ico(speakOn?"speaker":"speakeroff"),"Voce");b.classList.toggle("spenta",!speakOn);b.title=speakOn?"Risposte a voce accese":"Risposte a voce spente"}
 const fmt=s=>s?s.split("-").reverse().join("/"):"";
 const when=t=>new Date(t).toLocaleString("it-IT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
 const norm=s=>String(s||"").toLowerCase().trim();
@@ -118,7 +130,7 @@ const okData=d=>/^\d{4}-\d\d-\d\d$/.test(String(d||""))?d:"";
 // ---------- Contratti: inizio, fine, importo e rinnovi ----------
 const fineAttuale=c=>((c.rinnovi||[]).filter(r=>r.fine).slice(-1)[0]||{}).fine||c.fine||"";
 // ---------- Obiettivi: cosa voglio ottenere entro una data; avviso se uno è fermo ----------
-const ultimoAgg=o=>Math.max(o.creata||0,...(o.agg_obiettivo||[]).map(a=>a.q||0));
+const ultimoAgg=o=>Math.max(o.creata||o.agg||0,...(o.agg_obiettivo||[]).map(a=>a.q||0));
 const alN=n=>(/^8/.test(String(n))||String(n)==="11"?"all'":"al ")+n;
 const fermoDa=o=>Math.floor((Date.now()-ultimoAgg(o))/864e5);
 const eFermo=o=>!o.fatto&&fermoDa(o)>=14;
@@ -243,9 +255,10 @@ async function sincronizza(){
    if(f){let txt=f.content;if(f.truncated)txt=await (await fetch(f.raw_url)).text();try{remoto=JSON.parse(txt)}catch(e){}}}
   items=unisci(items,remoto.richieste);people=unisci(people,remoto.persone);cantieri=unisci(cantieri,remoto.cantieri);note=unisci(note,remoto.note);articoli=unisci(articoli,remoto.articoli);obiettivi=unisci(obiettivi,remoto.obiettivi);
   if(remoto.poli&&(remoto.poli.agg||0)>(poliExtra.agg||0))poliExtra=remoto.poli;
+  applicaPref(remoto.pref);
   salvaLocale();render();
-  const body=JSON.stringify({richieste:items,persone:people,cantieri,note,articoli,obiettivi,poli:poliExtra});
-  if(body!==JSON.stringify({richieste:remoto.richieste||[],persone:remoto.persone||[],cantieri:remoto.cantieri||[],note:remoto.note||[],articoli:remoto.articoli||[],obiettivi:remoto.obiettivi||[],poli:remoto.poli||{lista:[],agg:0}})||!gid){
+  const body=JSON.stringify({richieste:items,persone:people,cantieri,note,articoli,obiettivi,poli:poliExtra,pref:prefLocali()});
+  if(body!==JSON.stringify({richieste:remoto.richieste||[],persone:remoto.persone||[],cantieri:remoto.cantieri||[],note:remoto.note||[],articoli:remoto.articoli||[],obiettivi:remoto.obiettivi||[],poli:remoto.poli||{lista:[],agg:0},pref:remoto.pref||{v:{},agg:0}})||!gid){
    if(gid){await gh("/gists/"+gid,{method:"PATCH",body:JSON.stringify({files:{[GIST_FILE]:{content:body}}})});if(typeof avvisaAltri==="function")avvisaAltri()} // gli altri dispositivi si aggiornano subito
    else{const g=await gh("/gists",{method:"POST",body:JSON.stringify({description:"Dati de Il mio assistente (non cancellare)",public:false,files:{[GIST_FILE]:{content:body}}})});gid=g.id}
   }
@@ -490,7 +503,7 @@ function quadro(){const r=vivi(items),ap=r.filter(i=>!i.fatta),t=today(),now=Dat
  const late=ap.filter(i=>i.scadenza&&i.scadenza<t),oggi=ap.filter(i=>i.scadenza===t),rom=ap.filter(i=>i.chi==="Romolo");
  const fatteSett=r.filter(i=>i.fatta&&now-(i.agg||0)<W).length,fattePrima=r.filter(i=>i.fatta&&now-(i.agg||0)>=W&&now-(i.agg||0)<2*W).length;
  const nuove=r.filter(i=>now-(i.creata||0)<W).length;
- const diff=(a,b,dopo)=>{const d=a-b;return d===0?"come "+dopo:(d>0?"+":"−")+Math.abs(d)+" rispetto a "+dopo};
+ const diff=(a,b,dopo)=>{const d=a-b;return d===0?"come "+dopo:(d>0?"+":"−")+Math.abs(d)+" rispetto al"+dopo.replace(/^la /,"la ")};
  const stat=(lab,num,sotto,cl)=>el("div",{class:"stat"+(cl?" "+cl:"")},el("div",{class:"lab"},lab),el("div",{class:"num"},String(num)),el("div",{class:"sotto"},sotto));
  const stats=el("div",{class:"stats"},stat("Aperte",ap.length,nuove+" nuove negli ultimi 7 giorni"),stat("In ritardo",late.length,late.length?"la più vecchia da "+Math.max(...late.map(i=>-giorniA(i.scadenza)))+" giorni":"niente in ritardo",late.length?"bad":""),
   stat("Oggi",oggi.length,oggi.filter(i=>i.tipo==="appuntamento").length+" appuntamenti"),stat("Fatte in 7 giorni",fatteSett,diff(fatteSett,fattePrima,"la settimana prima")),stat("A Romolo",rom.length,rom.filter(i=>i.scadenza&&i.scadenza<t).length+" in ritardo"));
@@ -792,24 +805,58 @@ function formContatto(d={},chiudi){
  return box}
 
 // ---------- Impostazioni ----------
-function impostazioni(){
- const s=$("#settings");if(!s.hidden){s.hidden=true;return}
- const inp=(k,ph)=>{const i=el("input",{type:"text",placeholder:ph,autocomplete:"off",autocapitalize:"off",spellcheck:"false","data-lpignore":"true",name:"x"+Math.random().toString(36).slice(2),style:"-webkit-text-security:disc"});i.value=conf(k);i.dataset.orig=i.value;return i};
- const tok=inp(K.tok,"Facoltativo: codice GitHub (ghp_…)");
- const f=el("form",{class:"box",autocomplete:"off"},el("strong",{},"Impostazioni"),
-  el("div",{class:"row"},el("button",{type:"button",onclick:()=>{s.hidden=true;pannelloChiavi()}},"Chiavi delle IA"),el("button",{type:"button",onclick:()=>{s.hidden=true;pannelloUso()}},"Consumi"),el("button",{type:"button",onclick:()=>{if(typeof pannelloNotifiche==="function")pannelloNotifiche()}},"Notifiche e Romolo")),
-  el("small",{},"Gemini, OpenRouter, Groq, SambaNova e Cohere: le chiavi restano solo su questo dispositivo."),
-  el("label",{},"Sincronizzazione telefono/PC",tok),el("small",{},"Con un codice GitHub che può solo gestire i Gist, i dati restano uguali su tutti i dispositivi. Usa lo stesso codice su telefono e PC."),
-  el("div",{class:"row"},el("button",{class:"pri",type:"submit"},"Salva"),el("button",{type:"button",onclick:()=>s.hidden=true},"Chiudi")),
+// ---------- Impostazioni: pagina intera, a gruppi ----------
+// Le sottopagine (Sincronizzazione, Copie) tornano qui col tasto indietro.
+const ultimaSync=()=>{const t=Number(conf(K.sync)||0);return t?new Date(t).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}):""};
+function statoSync(){if(!conf(K.tok))return{c:"spenta",t:"Sincronizzazione spenta: i dati restano solo qui"};const m=$("#sync").textContent||"";
+ if(/non |errore|scadut/i.test(m))return{c:"ferma",t:"Sincronizzazione ferma: tocca per vedere"};if(syncing)return{c:"lavora",t:"Allineo PC, telefono e Romolo…"};
+ return{c:"",t:ultimaSync()?"Tutto allineato · alle "+ultimaSync():"In attesa della prima sincronizzazione"}}
+function testataImp(tit,indietro){const s=$("#settings");return el("div",{class:"itop"},
+ indietro?el("button",{type:"button","aria-label":"Indietro",onclick:()=>impostazioni(true)},"‹"):null,el("h2",{},tit),
+ el("button",{type:"button","aria-label":"Chiudi",onclick:()=>{s.hidden=true}},"×"))}
+function rigaImp(icona,colore,tit,sotto,azione,destra){return el(azione?"button":"div",{type:"button",class:"irow",onclick:azione||null},
+ el("span",{class:"iq",style:"background:"+colore},ico(icona)),el("span",{class:"itx"},el("span",{},tit),sotto?el("small",{},sotto):""),destra===undefined?el("span",{class:"ivai"},"›"):destra)}
+function interruttore(acceso,cambia){const c=el("input",{type:"checkbox",class:"sw"});c.checked=acceso;c.onchange=()=>cambia(c.checked);c.onclick=e=>e.stopPropagation();return c}
+function impostazioni(principale){
+ const s=$("#settings");if(principale!==true&&!s.hidden&&!s.dataset.sotto){s.hidden=true;return}
+ delete s.dataset.sotto;
+ const st=statoSync(),asp=conf("ass_aspetto")||"scuro";
+ const seg=el("div",{class:"seg"},...[["chiaro","Chiaro"],["auto","Auto"],["scuro","Scuro"]].map(([v,n])=>el("button",{type:"button",class:v===asp?"on":"",onclick:e=>{e.stopPropagation();setPref("ass_aspetto",v);applicaAspetto();impostazioni(true)}},n)));
+ const g=(t,...r)=>[el("div",{class:"igrp"},t),el("div",{class:"ilist"},...r)];
+ const n=typeof usoOggi==="function"?usoOggi().n:0;
+ s.replaceChildren(testataImp("Impostazioni"),
+  ...g("Sincronizzazione",el("button",{type:"button",class:"irow istato "+st.c,onclick:()=>impSync()},el("i"),el("span",{class:"itx"},el("span",{},st.t),el("small",{},"PC, telefono e Romolo si aggiornano da soli appena salvi")),el("span",{class:"ivai"},"›"))),
+  ...g("Generale",
+   rigaImp("speaker","#2563eb","Risposte a voce","L'assistente ti risponde parlando",null,interruttore(speakOn,v=>{speakOn=v;localStorage.setItem(K.voce,v?"1":"0");aggiornaVoce();if(!v)zitto()})),
+   rigaImp("mic","#0891b2","Microfono acceso all'apertura","Per «Hi Bixby, apri Agenda Gas»",null,interruttore(typeof micAuto==="function"?micAuto():false,v=>localStorage.setItem("ass_mic_auto",v?"1":"0"))),
+   rigaImp("bell","#f59e0b","Notifiche e Romolo","Promemoria alle "+(conf("ass_ntfy_ora")||"08:30")+", invito e canale di Romolo",()=>{if(typeof pannelloNotifiche==="function"){pannelloNotifiche();s.dataset.sotto="1"}}),
+   rigaImp("contrast","#8b5cf6","Aspetto","Uguale su PC e telefono",null,seg)),
+  ...g("Intelligenza artificiale",
+   rigaImp("key","#0ea5e9","Chiavi delle IA","Gemini, OpenRouter, Groq, SambaNova, Cohere",()=>pannelloChiavi()),
+   rigaImp("chart","#64748b","Consumi",n+(n===1?" richiesta oggi":" richieste oggi"),()=>pannelloUso())),
+  ...g("Dati",
+   rigaImp("sync","#334155","Codice GitHub e altri dispositivi","Collega il PC o un telefono nuovo",()=>impSync()),
+   rigaImp("download","#334155","Copie dei dati","Salva o ripristina una copia",()=>impCopie())),
+  el("p",{class:"ipiede"},"Agenda Gas · "+(navigator.serviceWorker&&navigator.serviceWorker.controller?"":"")+"aggiornata da sola"));
+ s.hidden=false}
+function impSync(){const s=$("#settings");s.dataset.sotto="1";
+ const tok=el("input",{type:"text",placeholder:"Codice GitHub (ghp_…)",autocomplete:"off",autocapitalize:"off",spellcheck:"false","data-lpignore":"true",name:"x"+Math.random().toString(36).slice(2),style:"-webkit-text-security:disc"});tok.value=conf(K.tok);tok.dataset.orig=tok.value;
+ const st=statoSync();
+ const f=el("form",{class:"box",autocomplete:"off"},el("div",{class:"istato "+st.c,style:"padding:0 0 6px"},el("i"),el("span",{},st.t)),
+  $("#sync").textContent&&st.c==="ferma"?el("small",{},$("#sync").textContent):null,
+  el("label",{},"Codice GitHub per la sincronizzazione",tok),el("small",{},"Un codice che può solo gestire i Gist. Lo stesso su telefono e PC."),
+  el("div",{class:"row"},el("button",{class:"pri",type:"submit"},"Salva"),el("button",{type:"button",onclick:()=>{status("Sincronizzo…");sincronizza()}},"Sincronizza ora")),
+  el("label",{},"Collegare un altro dispositivo"),
   el("div",{class:"row"},el("button",{type:"button",onclick:linkConfig},"Copia link di configurazione")),
-  el("small",{},"Il link contiene le chiavi delle IA e il codice: aprilo su un altro dispositivo per configurarlo in un colpo. Non condividerlo."),
-  el("div",{class:"row"},el("button",{type:"button",onclick:esportaBackup},"Salva copia dei dati"),el("button",{type:"button",onclick:importaBackup},"Ripristina copia")));
+  el("small",{},"Il link contiene le chiavi delle IA e il codice: aprilo sull'altro dispositivo per configurarlo in un colpo. Non condividerlo."));
  f.onsubmit=e=>{e.preventDefault();
-  // salvo solo i campi che hai davvero cambiato, così un riempimento automatico del browser non sovrascrive nulla
   if(tok.value!==tok.dataset.orig){const nuovo=tok.value.replace(/\s+/g,"");if(nuovo!==conf(K.tok)){localStorage.setItem(K.tok,nuovo);localStorage.removeItem(K.gist)}}
   const tk=conf(K.tok);if(tk.startsWith("ghp_")&&tk.length!==40){status("Il codice GitHub sembra incompleto ("+tk.length+" caratteri invece di 40): ricopialo col tasto Copia di GitHub.");return}
-  s.hidden=true;status("Impostazioni salvate.");if(conf(K.tok))sincronizza();else syncMsg("")};
- s.replaceChildren(f);s.hidden=false}
+  status("Impostazioni salvate.");if(conf(K.tok))sincronizza();else syncMsg("");impostazioni(true)};
+ s.replaceChildren(testataImp("Sincronizzazione",true),f);s.hidden=false}
+function impCopie(){const s=$("#settings");s.dataset.sotto="1";
+ s.replaceChildren(testataImp("Copie dei dati",true),el("div",{class:"box"},el("small",{},"Una copia di sicurezza di richieste, rubrica, cantieri, magazzino e note, in un file sul dispositivo."),
+  el("div",{class:"row"},el("button",{type:"button",onclick:esportaBackup},"Salva copia dei dati"),el("button",{type:"button",onclick:importaBackup},"Ripristina copia"))));s.hidden=false}
 function scarica(nome,testo,tipo){const a=el("a",{href:URL.createObjectURL(new Blob([testo],{type:tipo})),download:nome});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function linkConfig(){
  const c=btoa(unescape(encodeURIComponent(JSON.stringify({k:conf(K.key),t:conf(K.tok),m:conf(K.model),o:conf(IA_K.okey),g:conf(IA_K.gkey),s:conf(IA_K.skey),c:conf(IA_K.ckey),nf:conf("ass_ntfy_f"),nr:conf("ass_ntfy_r"),no:conf("ass_ntfy_ora")}))));
@@ -849,8 +896,8 @@ function microfono(){
 
 // ---------- Avvio ----------
 $("#search").oninput=render;$("#riep").onclick=()=>{if(busy)return;const h=new Date().getHours();$("#text").value=h<13?"Buongiorno":"Fammi il riepilogo di domani e del resto della settimana.";daVoce=true;ask()};$("#send").onclick=()=>{daVoce=false;ask()};$("#opt").onclick=impostazioni;
-$("#voice").textContent="Voce: "+(speakOn?"accesa":"spenta");
-$("#voice").onclick=()=>{if(!("speechSynthesis" in window)){status("La risposta vocale non è disponibile qui.");return}speakOn=!speakOn;localStorage.setItem(K.voce,speakOn?"1":"0");$("#voice").textContent="Voce: "+(speakOn?"accesa":"spenta");if(!speakOn)zitto()};
+aggiornaVoce();
+$("#voice").onclick=()=>{if(!("speechSynthesis" in window)){status("La risposta vocale non è disponibile qui.");return}speakOn=!speakOn;localStorage.setItem(K.voce,speakOn?"1":"0");aggiornaVoce();if(!speakOn)zitto()};
 $("#addpolo").onclick=()=>{const i=el("input",{placeholder:"Nome del polo o UT"});const f=el("form",{class:"box"},i,el("div",{class:"row"},el("button",{class:"pri"},"Aggiungi")));f.onsubmit=e=>{e.preventDefault();const n=i.value.trim();if(!n)return;poliExtra={lista:[...new Set([...poliExtra.lista,n])],agg:Date.now()};salvaLocale();pianificaSync();render();f.remove()};$("#extra").replaceChildren(f)};
 $("#csv").onclick=()=>{const c=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
  const rows=[["Segnata il","Persona","Polo/UT","Richiesta","Contratto","Scadenza","Ora","Stato"],...vivi(items).sort((a,b)=>a.creata-b.creata).map(i=>[new Date(i.creata).toLocaleString("it-IT"),i.persona,i.polo,i.cosa,i.contratto,fmt(i.scadenza),i.ora,i.fatta?"Fatta":"Aperta"])];

@@ -8,8 +8,8 @@
   "id": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f2f2f6",
-  "theme_color": "#f2f2f6",
+  "background_color": "#0a111d",
+  "theme_color": "#0a111d",
   "shortcuts": [
     {"name": "Parla all'assistente", "short_name": "Parla", "url": "./?parla=1", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]}
   ],

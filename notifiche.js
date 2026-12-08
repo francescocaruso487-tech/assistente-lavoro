@@ -78,7 +78,7 @@ async function pianifica(){
 // Legge il tuo canale: quando Romolo preme Fatto l'app segna la cosa come fatta (e sul PC mostra la notifica).
 function daLink(u){try{const x=new URL(u);return{id:x.searchParams.get("vedi"),fatto:x.searchParams.get("fatto")}}catch(e){return{}}}
 async function segnaFattoDaRomolo(id,quando){const i=vivi(items).find(x=>x.id===id);if(!i||i.fatta)return false;
- await safe(()=>save("richieste",{...i,fatta:true,avanzamento:"fatta da Romolo",storia:[...(i.storia||[]),{q:quando||Date.now(),cosa:"Romolo ha premuto Fatto",perche:""}].slice(-20)}));return true}
+ await safe(()=>save("richieste",{...i,fatta:true,avanzamento:"fatta da Romolo",fattaDa:"Romolo",fattaIl:quando||Date.now(),storia:[...(i.storia||[]),{q:quando||Date.now(),cosa:"Romolo ha premuto Fatto",perche:""}].slice(-20)}));return true}
 async function mostraNotifica(titolo,testo,url){if(!notificheLocali()||!("Notification" in window)||Notification.permission!=="granted")return;
  try{const r=await navigator.serviceWorker.getRegistration();if(r){r.showNotification(titolo,{body:testo,icon:"icons/icon-192.png",data:{url},tag:url||titolo});return}}catch(e){}
  try{const n=new Notification(titolo,{body:testo,icon:"icons/icon-192.png"});n.onclick=()=>{focus();n.close()}}catch(e){}}
@@ -104,7 +104,6 @@ function pannelloNotifiche(){
  const disegna=()=>{
   const ora=el("input",{type:"time",value:oraDefault()}),prima=el("input",{type:"number",min:"0",max:"240",step:"5",value:String(minutiPrima()),style:"max-width:90px"});
   const chk=(k,val,testo)=>{const c=el("input",{type:"checkbox"});c.checked=val;c.onchange=()=>{localStorage.setItem(k,c.checked?"1":"0");if(k===NT.locali&&c.checked&&"Notification" in window)Notification.requestPermission().then(()=>disegna())};return el("label",{class:"chk"},c," ",testo)};
-  const invito=`Ciao Romolo, per ricevere i compiti di Francesco:\n1. installa l'app "ntfy" dal Play Store\n2. apri questo link dal telefono: ntfy://ntfy.sh/${topicR()}?display=Compiti%20Francesco\n   (oppure in ntfy tocca + e scrivi: ${topicR()})\nQuando hai finito una cosa premi "Fatto" sulla notifica.`;
   const box=el("div",{class:"box"},el("strong",{},"Notifiche e Romolo"),
    el("small",{},"Le notifiche passano da ntfy (gratis). Funzionano anche con l'app chiusa."),
    el("label",{},"Il tuo canale",el("input",{type:"text",readonly:"",value:topicF()})),
@@ -113,7 +112,7 @@ function pannelloNotifiche(){
     el("button",{type:"button",onclick:()=>prova(topicF(),"Prova: le notifiche funzionano.")},"Prova")),
    el("small",{},"Sul telefono: tocca «Aggiungilo all'app ntfy». Se non si apre, in ntfy tocca + e incolla il nome. Sul PC le mostra l'app stessa (spunta qui sotto)."),
    el("label",{},"Canale di Romolo",el("input",{type:"text",readonly:"",value:topicR()})),
-   el("div",{class:"row"},el("button",{type:"button",onclick:()=>{if(navigator.share)navigator.share({text:invito}).catch(()=>{});else window.open("https://wa.me/?text="+encodeURIComponent(invito),"_blank")}},"Manda l'invito a Romolo"),
+   el("div",{class:"row"},el("button",{type:"button",onclick:()=>invitaRomolo()},"Manda l'invito a Romolo"),
     el("button",{type:"button",onclick:()=>prova(topicR(),"Prova da Francesco: se la vedi, funziona.")},"Prova Romolo")),
    el("label",{},"Ora dei promemoria quando non dici l'ora",ora),
    el("label",{},"Appuntamenti: avvisami minuti prima",prima),

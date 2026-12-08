@@ -579,9 +579,13 @@ function formCantiere(c){
  ov.append(f);document.body.append(ov)}
 const giorno=s=>new Date(s+"T12:00").toLocaleDateString("it-IT",{weekday:"short",day:"2-digit",month:"2-digit"});
 // ---------- Calendario (mese o settimana, puntini sui giorni) ----------
-let calVista="mese",calRif=new Date(),calSel=today();
+let calVista="mese",calRif=new Date(),calSel=today(),calRomolo=false;
+// Cose fatte da Romolo (premendo Fatto nella sua app o nella notifica) e quando
+const fattoDaRomolo=i=>i.fatta&&i.chi==="Romolo"&&(i.fattaDa==="Romolo"||i.avanzamento==="fatta da Romolo");
+const quandoFatto=i=>i.fattaIl||((i.storia||[]).filter(x=>x.cosa==="Romolo ha premuto Fatto").pop()||{}).q||i.agg||i.creata;
 function calendario(v,lista){
- const perGiorno={};for(const i of lista)(perGiorno[i.scadenza]=perGiorno[i.scadenza]||[]).push(i);
+ const rom=calRomolo;if(rom)lista=vivi(items).filter(fattoDaRomolo);const giornoDi=i=>rom?iso(new Date(quandoFatto(i))):i.scadenza,oraDi=i=>rom?new Date(quandoFatto(i)).toTimeString().slice(0,5):i.ora||"99";
+ const perGiorno={};for(const i of lista)(perGiorno[giornoDi(i)]=perGiorno[giornoDi(i)]||[]).push(i);
  const mese=calVista==="mese";const d0=new Date(calRif.getFullYear(),calRif.getMonth(),calRif.getDate());
  let inizio,giorni;
  if(mese){const primo=new Date(d0.getFullYear(),d0.getMonth(),1);inizio=new Date(primo);inizio.setDate(1-((primo.getDay()+6)%7));giorni=42}
@@ -589,16 +593,16 @@ function calendario(v,lista){
  const sposta=n=>{if(mese)calRif=new Date(d0.getFullYear(),d0.getMonth()+n,1);else{calRif=new Date(d0);calRif.setDate(d0.getDate()+7*n)}render()};
  const titolo=mese?d0.toLocaleDateString("it-IT",{month:"long",year:"numeric"}):"Settimana dal "+inizio.toLocaleDateString("it-IT",{day:"2-digit",month:"long"});
  v.append(el("div",{class:"calbar"},el("button",{onclick:()=>sposta(-1),"aria-label":"Precedente"},"‹"),el("strong",{},titolo),el("button",{onclick:()=>sposta(1),"aria-label":"Successivo"},"›")),
-  el("div",{class:"row"},el("button",{class:mese?"sel":"",onclick:()=>{calVista="mese";render()}},"Mese"),el("button",{class:mese?"":"sel",onclick:()=>{calVista="settimana";render()}},"Settimana"),el("button",{onclick:()=>{calRif=new Date();calSel=today();render()}},"Oggi")));
+  el("div",{class:"row"},el("button",{class:mese?"sel":"",onclick:()=>{calVista="mese";render()}},"Mese"),el("button",{class:mese?"":"sel",onclick:()=>{calVista="settimana";render()}},"Settimana"),el("button",{onclick:()=>{calRif=new Date();calSel=today();render()}},"Oggi"),el("button",{class:rom?"sel":"",onclick:()=>{calRomolo=!calRomolo;render()}},"Fatti da Romolo")));
  const g=el("div",{class:"cal"+(mese?"":" sett")},...["Lun","Mar","Mer","Gio","Ven","Sab","Dom"].map(n=>el("div",{class:"dow"},n)));
- for(let k=0;k<giorni;k++){const d=new Date(inizio);d.setDate(inizio.getDate()+k);const s=iso(d);const l=(perGiorno[s]||[]).filter(i=>!i.fatta);
+ for(let k=0;k<giorni;k++){const d=new Date(inizio);d.setDate(inizio.getDate()+k);const s=iso(d);const l=(perGiorno[s]||[]).filter(i=>rom||!i.fatta);
   const cella=el("div",{class:"gg"+(s===today()?" oggi":"")+(s===calSel?" scelto":"")+(mese&&d.getMonth()!==d0.getMonth()?" fuori":""),onclick:()=>{calSel=s;render()}},el("div",{class:"num"},mese?String(d.getDate()):d.toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"short"})));
-  if(mese){const p=el("div",{class:"punti"});for(const i of l.slice(0,4))p.append(el("span",{class:"pt "+(i.tipo==="appuntamento"?"app":"sca")}));cella.append(p)}
-  else{for(const i of l.sort((a,b)=>(a.ora||"99").localeCompare(b.ora||"99")))cella.append(el("div",{class:"ev "+(i.tipo==="appuntamento"?"app":"sca")},(i.ora?i.ora+" · ":"")+i.cosa+(i.polo?" · "+i.polo.replace(/^Polo /,""):"")));if(!l.length)cella.append(el("div",{class:"vuoto"},"—"))}
+  if(mese){const p=el("div",{class:"punti"});for(const i of l.slice(0,4))p.append(el("span",{class:"pt "+(rom?"fat":i.tipo==="appuntamento"?"app":"sca")}));cella.append(p)}
+  else{for(const i of l.sort((a,b)=>oraDi(a).localeCompare(oraDi(b))))cella.append(el("div",{class:"ev "+(rom?"fat":i.tipo==="appuntamento"?"app":"sca")},(rom?oraDi(i)+" · ":i.ora?i.ora+" · ":"")+i.cosa+(i.polo?" · "+i.polo.replace(/^Polo /,""):"")));if(!l.length)cella.append(el("div",{class:"vuoto"},"—"))}
   g.append(cella)}
- v.append(g,el("p",{class:"note"},el("span",{class:"pt app"})," appuntamento   ",el("span",{class:"pt sca"})," scadenza"));
- const sel=(perGiorno[calSel]||[]).sort((a,b)=>(a.ora||"99").localeCompare(b.ora||"99"));
- v.append(el("h2",{},new Date(calSel+"T12:00").toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"})),sel.length?el("div",{class:"grid"},...sel.map(card)):el("p",{class:"note"},"Niente in questo giorno."))}
+ v.append(g,rom?el("p",{class:"note"},el("span",{class:"pt fat"})," fatto da Romolo (giorno in cui ha premuto Fatto)"):el("p",{class:"note"},el("span",{class:"pt app"})," appuntamento   ",el("span",{class:"pt sca"})," scadenza"));
+ const sel=(perGiorno[calSel]||[]).sort((a,b)=>oraDi(a).localeCompare(oraDi(b)));
+ v.append(el("h2",{},new Date(calSel+"T12:00").toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"})),sel.length?el("div",{class:"grid"},...sel.map(i=>{const c=card(i);if(rom)c.prepend(el("div",{class:"meta"},"Fatto da Romolo alle "+oraDi(i)));return c})):el("p",{class:"note"},rom?"Romolo non ha segnato niente in questo giorno.":"Niente in questo giorno."))}
 // "Chi la fa": un pallino nell'angolo della scheda (🙋 io, 👤 Romolo, 🤖 assistente). Al tocco si apre un mini menu e si sceglie.
 // Francesco resta sempre il responsabile.
 const CHI_ICO={"":()=>"F","Romolo":()=>"R","Assistente":()=>ico("bot")},CHI_NOME={"":"Io","Romolo":"Romolo","Assistente":"Assistente"};
@@ -620,7 +624,7 @@ function card(i){
   i.storia&&i.storia.length?el("div",{class:"meta perche"},i.storia.slice(-2).map(x=>when(x.q)+": "+x.cosa+(x.perche?" — perché "+x.perche:"")).join(" · ")):null);
  if(!i.fatta)c.prepend(selettoreChi(i));
  let sure=false;const del=el("button",{onclick:()=>{if(!sure){sure=true;del.textContent="Confermi?";return}safe(()=>remove("richieste",i.id))}},"Elimina");
- c.append(el("div",{class:"row"},el("button",{onclick:()=>safe(()=>save("richieste",{...i,fatta:!i.fatta}))},i.fatta?"Riapri":"Fatta"),el("button",{onclick:()=>{$("#out").replaceChildren(form(i,"Modifica"));vaiAmbiente(1);setTimeout(()=>{const cv=$("#conv");cv.scrollTo({top:$("#out").offsetTop-cv.offsetTop-8,behavior:"smooth"})},350)}},"Modifica"),del));
+ c.append(el("div",{class:"row"},el("button",{onclick:()=>safe(()=>save("richieste",i.fatta?{...i,fatta:false,fattaDa:"",fattaIl:0,avanzamento:i.avanzamento==="fatta da Romolo"?"":i.avanzamento}:{...i,fatta:true}))},i.fatta?"Riapri":"Fatta"),el("button",{onclick:()=>{$("#out").replaceChildren(form(i,"Modifica"));vaiAmbiente(1);setTimeout(()=>{const cv=$("#conv");cv.scrollTo({top:$("#out").offsetTop-cv.offsetTop-8,behavior:"smooth"})},350)}},"Modifica"),del));
  return c}
 function cardNota(n){const chi=[...(n.legati||[]),n.ditta,n.contratto,n.polo].filter(Boolean).join(" · ");
  const c=el("div",{class:"it nota"},el("div",{},el("strong",{class:"conico"},ico(n.foto&&n.foto.length?"camera":n.diario?"book":"note"),n.testo)),

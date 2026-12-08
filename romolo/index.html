@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Agenda Romolo</title>
+<meta name="theme-color" content="#f2f2f6" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="romolo.css">
+</head>
+<body>
+<main>
+<header><div><h1>Agenda Romolo</h1><span id="oggi"></span></div></header>
+<div id="avviso" role="status"></div>
+<div id="vista"></div>
+<p id="stato" class="nota"></p>
+</main>
+<nav id="nav">
+<button id="b-fare" class="sel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4.5h6M9 10h6M9 14h4"/></svg>Da fare <span id="quanti"></span></button>
+<button id="b-fatti"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/><path d="M9 15l2 2 4-4"/></svg>Fatti</button>
+</nav>
+<script src="romolo.js"></script>
+</body>
+</html>

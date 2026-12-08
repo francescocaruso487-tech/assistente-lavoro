@@ -1,0 +1,62 @@
+/* Stesso stile di Agenda Gas: schede grandi e arrotondate, comandi raggiungibili col pollice */
+:root{--bg:#f2f2f6;--card:#ffffff;--ink:#111318;--mut:#6b7080;--line:#e4e5ec;--acc:#2f6fed;--onacc:#fff;--bad:#e5484d;--warn:#c27a00;--ok:#2e9e5b;--soft:#e8eefc;--r:26px;--r2:18px;--ombra:0 1px 2px rgba(16,24,40,.04),0 4px 14px rgba(16,24,40,.05)}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#17171c;--ink:#f4f5f8;--mut:#9a9fb0;--line:#26262e;--acc:#5b93ff;--onacc:#05122b;--bad:#ff6b6b;--warn:#f3b64b;--ok:#5fd18b;--soft:#162238;--ombra:none}}
+*{box-sizing:border-box}html{-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.005em}
+main{max-width:720px;margin:auto;padding:max(18px,env(safe-area-inset-top)) 16px calc(110px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit;border:none;background:var(--card);border-radius:var(--r2);padding:13px 16px;min-height:50px;font-weight:600;box-shadow:var(--ombra);cursor:pointer;transition:transform .08s,background .15s}
+button:active{transform:scale(.97)}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+header{padding:6px 4px 14px}
+h1{font-size:30px;font-weight:700;margin:0;line-height:1.1}
+#oggi{display:block;font-size:15px;font-weight:500;color:var(--mut);margin-top:6px}#oggi::first-letter{text-transform:uppercase}
+h2{font-size:17px;font-weight:600;margin:18px 4px 10px}
+.nota{color:var(--mut);font-size:14px;text-align:center;margin:10px 0}
+#avviso:empty{display:none}#avviso{background:var(--soft);color:var(--ink);border-radius:var(--r2);padding:12px 14px;margin-bottom:12px;font-size:15px}
+
+/* Lavagna: un foglio bianco con i compiti appesi */
+.lavagna{display:flex;flex-direction:column;gap:12px}
+.compito{background:var(--card);border-radius:var(--r);padding:16px 16px 14px;box-shadow:var(--ombra);position:relative;transition:opacity .25s}
+.compito.subito{box-shadow:inset 4px 0 0 var(--bad),var(--ombra)}
+.compito.oggi{box-shadow:inset 4px 0 0 var(--warn),var(--ombra)}
+.compito .cosa{font-size:19px;font-weight:600;line-height:1.3;display:block;margin:2px 0 4px}
+.compito .meta{font-size:14px;color:var(--mut)}
+.compito .meta.tardi{color:var(--bad);font-weight:600}
+.chip{display:inline-block;font-size:12.5px;font-weight:600;border-radius:999px;padding:3px 10px;margin-bottom:6px}
+.chip.subito{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.chip.oggi{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.chip.normale{background:var(--soft);color:var(--acc)}
+.chip.info{background:var(--soft);color:var(--mut)}
+.fatto{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;min-height:56px;font-size:18px;background:var(--ok);color:#fff;border-radius:var(--r2)}
+.fatto svg,.ico{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.compito.premuto{opacity:.65}
+.compito.premuto .cosa{text-decoration:line-through}
+.annulla{width:100%;margin-top:12px;min-height:56px;font-size:17px;background:var(--bg);box-shadow:none}
+.vuota{background:var(--card);border-radius:var(--r);padding:40px 20px;text-align:center;box-shadow:var(--ombra);color:var(--mut)}
+.vuota svg{width:56px;height:56px;stroke:var(--ok);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin:0 auto 10px}
+.vuota strong{display:block;color:var(--ink);font-size:19px;margin-bottom:4px}
+
+/* Calendario dei fatti */
+.calbar{display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px}
+.calbar strong{font-size:18px}.calbar strong::first-letter{text-transform:uppercase}
+.calbar button{font-size:22px;padding:2px 18px;min-height:44px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.dow{font-size:12px;color:var(--mut);text-align:center;padding-bottom:2px}
+.gg{background:var(--card);border-radius:12px;min-height:50px;padding:5px 4px;cursor:pointer;text-align:center;box-shadow:var(--ombra)}
+.gg .num{font-size:14px;font-weight:600}
+.gg.fuori{opacity:.35}.gg.oggi{background:var(--soft)}.gg.oggi .num{color:var(--acc)}
+.gg.scelto{outline:2px solid var(--acc);outline-offset:-2px}
+.gg .n{display:inline-block;margin-top:3px;min-width:20px;font-size:12px;font-weight:700;border-radius:999px;padding:1px 6px;background:var(--ok);color:#fff}
+.giorno{display:flex;flex-direction:column;gap:8px}
+.riga{background:var(--card);border-radius:var(--r2);padding:12px 14px;box-shadow:var(--ombra);display:flex;gap:10px;align-items:flex-start}
+.riga .ora{font-weight:700;color:var(--ok);min-width:46px}
+.riga .meta{font-size:13.5px;color:var(--mut)}
+
+nav#nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:40;display:flex;gap:4px;padding:6px;border-radius:24px;background:color-mix(in srgb,var(--card) 90%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12)}
+nav#nav button{min-width:120px;min-height:58px;background:none;box-shadow:none;border-radius:18px;padding:6px 14px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:13px;color:var(--mut)}
+nav#nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+nav#nav button.sel{background:var(--soft);color:var(--acc)}
+nav#nav button{position:relative}#quanti:empty{display:none}#quanti{position:absolute;top:4px;right:calc(50% - 26px);font-size:11px;background:var(--bad);color:#fff;border-radius:999px;padding:0 6px}
+.primo{max-width:520px;margin:30px auto;background:var(--card);border-radius:var(--r);padding:22px;box-shadow:var(--ombra)}
+.primo h2{margin-top:0}

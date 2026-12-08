@@ -338,3 +338,6 @@ canvas.firma{width:100%;aspect-ratio:3/1;background:#fff;border-radius:14px;bord
 #settings .chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin-top:10px}#settings .chk input{width:auto;margin-top:3px}
 #settings a.btn{display:inline-flex;align-items:center;padding:8px 14px;border-radius:10px;background:var(--acc);color:#fff;text-decoration:none;font-size:14px}
 #settings details summary{font-size:13px;color:var(--acc);cursor:pointer;margin-top:10px}
+
+/* Fatti da Romolo nel calendario */
+.pt.fat{background:var(--ok)}.ev.fat{background:var(--ok)}

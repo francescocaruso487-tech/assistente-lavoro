@@ -28,7 +28,7 @@ async function aggiornaRomolo(crea){
   if(!gid&&!crea)return;
   if(gid&&firma===conf(RG.firma))return gid;
   const content=JSON.stringify({...dati,agg:Date.now()});
-  if(gid){try{await gh("/gists/"+gid,{method:"PATCH",body:JSON.stringify({files:{[RG.file]:{content}}})})}
+  if(gid){try{await gh("/gists/"+gid,{method:"PATCH",body:JSON.stringify({files:{[RG.file]:{content}}})});if(topicR())ntfyManda({topic:topicR()+"-s",message:"agg",priority:1}).catch(()=>{})} // l'app di Romolo si aggiorna subito
    catch(e){if(e.status===404){localStorage.removeItem(RG.id);localStorage.removeItem(RG.firma);gid=""}else throw e}}
   if(!gid){if(!crea)return;const g=await gh("/gists",{method:"POST",body:JSON.stringify({description:"Agenda Romolo: compiti affidati (la legge l'app di Romolo, non cancellare)",public:false,files:{[RG.file]:{content}}})});
    gid=g.id;localStorage.setItem(RG.id,gid);localStorage.setItem(RG.owner,(g.owner&&g.owner.login)||"")}

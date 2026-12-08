@@ -229,7 +229,7 @@ const syncMsg=m=>$("#sync").textContent=m;
 function unisci(a=[],b=[]){const m=new Map();for(const x of [...a,...b]){const o=m.get(x.id);if(!o||(x.agg||0)>(o.agg||0))m.set(x.id,x)}return[...m.values()]}
 function pianificaSync(){if(!conf(K.tok))return;clearTimeout(syncTimer);syncTimer=setTimeout(sincronizza,800)}
 async function gh(path,opt={}){
- const r=await fetch("https://api.github.com"+path,{...opt,headers:{"Authorization":"Bearer "+conf(K.tok),"Accept":"application/vnd.github+json","Content-Type":"application/json"}});
+ const r=await fetch("https://api.github.com"+path,{cache:"no-store",...opt,headers:{"Authorization":"Bearer "+conf(K.tok),"Accept":"application/vnd.github+json","Content-Type":"application/json"}});
  if(!r.ok){const e=new Error("GitHub "+r.status);e.status=r.status;throw e}return r.json()}
 async function sincronizza(){
  if(!conf(K.tok)||!navigator.onLine)return;if(syncing){ancora=true;return}syncing=true;ancora=false;syncMsg("Sincronizzo…");
@@ -246,7 +246,7 @@ async function sincronizza(){
   salvaLocale();render();
   const body=JSON.stringify({richieste:items,persone:people,cantieri,note,articoli,obiettivi,poli:poliExtra});
   if(body!==JSON.stringify({richieste:remoto.richieste||[],persone:remoto.persone||[],cantieri:remoto.cantieri||[],note:remoto.note||[],articoli:remoto.articoli||[],obiettivi:remoto.obiettivi||[],poli:remoto.poli||{lista:[],agg:0}})||!gid){
-   if(gid)await gh("/gists/"+gid,{method:"PATCH",body:JSON.stringify({files:{[GIST_FILE]:{content:body}}})});
+   if(gid){await gh("/gists/"+gid,{method:"PATCH",body:JSON.stringify({files:{[GIST_FILE]:{content:body}}})});if(typeof avvisaAltri==="function")avvisaAltri()} // gli altri dispositivi si aggiornano subito
    else{const g=await gh("/gists",{method:"POST",body:JSON.stringify({description:"Dati de Il mio assistente (non cancellare)",public:false,files:{[GIST_FILE]:{content:body}}})});gid=g.id}
   }
   localStorage.setItem(K.gist,gid);localStorage.setItem(K.sync,Date.now());setTimeout(chiudiGiornate,1000);

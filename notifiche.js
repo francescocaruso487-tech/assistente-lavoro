@@ -96,7 +96,20 @@ async function ascoltaCanale(){
   for(const riga of t.split("\n").filter(Boolean)){try{await gestisciMessaggio(JSON.parse(riga),false)}catch(e){}}}catch(e){}
  if(!("EventSource" in window))return;
  ntES=new EventSource(`${NT.server}/${topicF()}/sse?since=${encodeURIComponent(conf(NT.ultimo)||"1m")}`);
- ntES.onmessage=e=>{try{gestisciMessaggio(JSON.parse(e.data),true)}catch(x){}}}
+ ntES.onmessage=e=>{try{gestisciMessaggio(JSON.parse(e.data),true)}catch(x){}}
+ ascoltaAltri()}
+
+// ---------- Sincronizzazione al volo tra PC, telefono e Romolo ----------
+// Appena un dispositivo salva i dati su GitHub, manda un "campanello" muto su un canale ntfy a parte
+// (nessuna app ntfy lo segue, quindi non suona mai): gli altri dispositivi aperti lo sentono e si aggiornano subito.
+const topicS=()=>topicF()?topicF()+"-s":"";
+const DISP=conf("ass_disp")||(()=>{const x="d"+Math.random().toString(36).slice(2,10);localStorage.setItem("ass_disp",x);return x})();
+function avvisaAltri(){if(topicS()&&navigator.onLine)ntfyManda({topic:topicS(),message:DISP,priority:1}).catch(()=>{})}
+let ntS=null;
+function ascoltaAltri(){
+ if(!topicS()||!("EventSource" in window))return;if(ntS)ntS.close();
+ ntS=new EventSource(`${NT.server}/${topicS()}/sse`);
+ ntS.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.event==="message"&&m.message!==DISP)pianificaSync()}catch(x){}}}
 
 // ---------- Pannello ----------
 function pannelloNotifiche(){

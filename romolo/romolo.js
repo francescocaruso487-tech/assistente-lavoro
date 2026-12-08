@@ -99,7 +99,12 @@ function ascolta() {
     premuti[id] = {cosa: c ? c.cosa : m.message || "", polo: c && c.polo || "", persona: c && c.persona || "", quando: m.time * 1000, inviato: true}; scrivi(K.premuti, premuti); render() } }
   // Francesco ha affidato o cambiato un compito: rileggo tra qualche secondo (il tempo che la sua app lo salvi)
   for (const t of [4000, 15000, 45000]) setTimeout(scarica, t) }
+ // Campanello muto: l'app di Francesco ha appena aggiornato la lavagna, la rileggo subito
+ if (esS) esS.close();
+ esS = new EventSource(`${NTFY}/${cfg.r}-s/sse`);
+ esS.onmessage = e => { try { if (JSON.parse(e.data).event === "message") { scarica(); setTimeout(scarica, 3000) } } catch (x) {} }
 }
+let esS = null;
 
 // ---------- Disegno ----------
 function quando(c) {

@@ -173,8 +173,17 @@ function render() {
  if ($("#nav").hidden) return benvenuto(v);
  if (vista === "fatti") calendario(v); else lavagna(v)
 }
-$("#b-fare").onclick = () => { vista = "fare"; render() };
-$("#b-fatti").onclick = () => { vista = "fatti"; render() };
+$("#b-fare").onclick = () => { vista = "fare"; render(); tacca() };
+$("#b-fatti").onclick = () => { vista = "fatti"; render(); tacca() };
+// Tasto indietro di Android: da "Fatti" torna a "Da fare"; solo da "Da fare" chiude l'app.
+let guardia = false, ignora = false;
+function tacca() {
+ if (ignora) return;
+ if (vista === "fatti" && !guardia) { history.pushState({romolo: 1}, ""); guardia = true }
+ else if (vista !== "fatti" && guardia) { guardia = false; ignora = true; history.back(); setTimeout(() => { ignora = false }, 600) }
+}
+window.addEventListener("popstate", () => { if (ignora) { ignora = false; return } guardia = false; if (vista !== "fare") { vista = "fare"; render() } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && vista !== "fare") { vista = "fare"; render(); tacca() } });
 
 // ---------- Avvio ----------
 render(); scarica(); ascolta(); rimandaInSospeso();

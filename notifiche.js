@@ -43,7 +43,7 @@ function testoCosa(i){return [i.cosa,i.persona&&"per "+i.persona,i.con&&"con "+i
 function quandoTesto(i){const q=i.scadenza?(i.tipo==="appuntamento"?"il ":"entro ")+fmt(i.scadenza)+(i.ora?" alle "+i.ora:""):"";return q}
 const linkCosa=(i,extra="")=>`${baseApp()}?vedi=${encodeURIComponent(i.id)}${extra}`;
 const linkRomoloApp=i=>baseApp().replace(/[^/]*$/,"")+"romolo/?vedi="+encodeURIComponent(i.id);
-const azioniRomolo=i=>[pulsanteFatto(i),{action:"view",label:"Apri app",url:linkRomoloApp(i),clear:false}];
+const azioniRomolo=i=>[{action:"view",label:"Apri app",url:linkRomoloApp(i),clear:true}]; // solo "Apri app" (scelta di Francesco): il Fatto si preme nell'app
 function pulsanteFatto(i){return{action:"http",label:"Fatto",url:`${NT.server}/`,method:"POST",clear:true,
  body:JSON.stringify({topic:topicF(),title:"Romolo ha fatto",message:i.cosa,tags:["white_check_mark"],click:linkCosa(i,"&fatto=romolo")})}}
 

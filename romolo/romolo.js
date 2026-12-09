@@ -51,13 +51,28 @@ async function scarica() {
    const e = r.headers.get("ETag"); if (e) localStorage.setItem(K.etag, e) }
   else if (cfg.u) testo = await (await fetch(`https://gist.githubusercontent.com/${cfg.u}/${cfg.g}/raw/${FILE}?t=${Date.now()}`, {cache: "no-store"})).text(); // GitHub ha chiesto una pausa: copia pubblica
   else throw new Error("GitHub " + r.status);
-  if (testo != null) { const d = JSON.parse(testo); if (Array.isArray(d.compiti)) { dati = d; scrivi(K.dati, d) } }
+  if (testo != null) { const d = JSON.parse(testo); if (Array.isArray(d.compiti)) { // il Gist può essere un attimo più vecchio del messaggio al volo
+   dati = (d.agg || 0) >= (dati.agg || 0) ? d : {...dati, fatti: unisciFatti(dati.fatti, d.fatti)}; scrivi(K.dati, dati) } }
   pulisciPremuti(); avviso(""); render();
   stato("Aggiornato alle " + ora(Date.now()));
  } catch (e) { console.error(e); stato("Non riesco ad aggiornare, riprovo tra poco.") }
  finally { scaricando = false }
 }
 
+// Lavagna arrivata al volo su ntfy (messaggio muto dell'app di Francesco): più veloce del Gist
+function unisciFatti(a = [], b = []) { const m = new Map(); for (const f of [...a, ...b]) m.set(f.id, f); return [...m.values()] }
+function applicaLavagna(testo) {
+ let d; try { d = JSON.parse(testo) } catch (e) { return false }
+ if (!d || !d.lav || !Array.isArray(d.compiti) || (d.agg || 0) <= (dati.agg || 0)) return false;
+ dati = {...dati, agg: d.agg, compiti: d.compiti, fatti: unisciFatti(dati.fatti, d.fatti)}; scrivi(K.dati, dati);
+ pulisciPremuti(); render(); stato("Aggiornato alle " + ora(Date.now())); return true
+}
+async function leggiAlVolo() { // all'apertura: l'ultima lavagna mandata nelle ultime 12 ore
+ if (!cfg || !cfg.r || !navigator.onLine) return;
+ try { const t = await (await fetch(`${NTFY}/${cfg.r}-s/json?poll=1&since=12h`, {cache: "no-store"})).text();
+  const righe = t.split("\n").filter(Boolean).map(r => { try { return JSON.parse(r) } catch (e) { return null } }).filter(m => m && m.event === "message");
+  for (const m of righe.reverse()) if (m.message && m.message.startsWith("{")) { applicaLavagna(m.message); break } } catch (e) {}
+}
 // Un compito premuto resta nascosto finché l'app di Francesco non lo segna fatto.
 // Se però Francesco lo cambia dopo (per esempio lo riapre), torna sulla lavagna.
 function nascosto(c) { const p = premuti[c.id]; return p && !((c.agg || 0) > p.quando + 60000) }
@@ -109,7 +124,7 @@ function ascolta() {
  // Campanello muto: l'app di Francesco ha appena aggiornato la lavagna, la rileggo subito
  if (esS) esS.close();
  esS = new EventSource(`${NTFY}/${cfg.r}-s/sse`);
- esS.onmessage = e => { try { if (JSON.parse(e.data).event === "message") { scarica(); setTimeout(scarica, 3000) } } catch (x) {} }
+ esS.onmessage = e => { try { const m = JSON.parse(e.data); if (m.event !== "message") return; if (!applicaLavagna(m.message || "")) { scarica(); setTimeout(scarica, 3000) } } catch (x) {} }
 }
 let esS = null;
 
@@ -199,9 +214,9 @@ window.addEventListener("popstate", () => { if (ignora) { ignora = false; return
 document.addEventListener("keydown", e => { if (e.key === "Escape" && vista !== "fare") { vista = "fare"; render(); tacca() } });
 
 // ---------- Avvio ----------
-render(); scarica(); ascolta(); rimandaInSospeso();
+render(); leggiAlVolo().then(scarica); ascolta(); rimandaInSospeso();
 setInterval(() => { if (document.visibilityState === "visible") scarica() }, 120000);
 setInterval(rimandaInSospeso, 30000);
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { scarica(); ascolta(); rimandaInSospeso(); render() } });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { leggiAlVolo().then(scarica); ascolta(); rimandaInSospeso(); render() } });
 window.addEventListener("online", () => { scarica(); ascolta(); rimandaInSospeso() });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

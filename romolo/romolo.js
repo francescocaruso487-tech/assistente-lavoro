@@ -30,6 +30,13 @@ const timer = {}; // compiti appena premuti: 5 secondi per ripensarci
    if (c.g && c.f) { if (!cfg || cfg.g !== c.g) { localStorage.removeItem(K.etag); localStorage.removeItem(K.dati); dati = {compiti: [], fatti: []} } cfg = c; scrivi(K.cfg, c) } } catch (e) {}
   window.history.replaceState(null, "", location.pathname) }}
 
+// Aperta dalla notifica ("Apri app"): ?vedi=<id> mostra subito quel compito evidenziato
+let daVedere = new URLSearchParams(location.search).get("vedi");
+if (daVedere) window.history.replaceState(null, "", location.pathname);
+function evidenzia() {
+ if (!daVedere) return; const c = document.querySelector(`[data-id="${CSS.escape(daVedere)}"]`); if (!c) return;
+ daVedere = null; c.classList.add("evid"); c.scrollIntoView({behavior: "smooth", block: "center"}); setTimeout(() => c.classList.remove("evid"), 4000)
+}
 // ---------- Lettura dei compiti ----------
 let scaricando = false;
 async function scarica() {
@@ -119,7 +126,7 @@ function quando(c) {
 }
 function cartellino(c) {
  const pr = c.priorita || "", q = quando(c), p = premuti[c.id];
- const box = el("article", {class: "compito " + pr + (p ? " premuto" : "")},
+ const box = el("article", {class: "compito " + pr + (p ? " premuto" : ""), "data-id": c.id},
   el("span", {class: "chip " + (pr || "normale")}, PRIO[pr] || "Quando puoi"),
   el("strong", {class: "cosa"}, c.cosa),
   [c.persona && "per " + c.persona, c.con && "con " + c.con, c.polo].filter(Boolean).length ? el("div", {class: "meta"}, [c.persona && "per " + c.persona, c.con && "con " + c.con, c.polo].filter(Boolean).join(" · ")) : null,
@@ -176,8 +183,9 @@ function render() {
  const v = $("#vista"); v.replaceChildren();
  $("#nav").hidden = !cfg || !localStorage.getItem(K.pronto);
  if ($("#nav").hidden) return benvenuto(v);
- if (vista === "fatti") calendario(v); else lavagna(v)
+ if (vista === "fatti") calendario(v); else { lavagna(v); setTimeout(evidenzia, 50) }
 }
+if (daVedere) vista = "fare";
 $("#b-fare").onclick = () => { vista = "fare"; render(); tacca() };
 $("#b-fatti").onclick = () => { vista = "fatti"; render(); tacca() };
 // Tasto indietro di Android: da "Fatti" torna a "Da fare"; solo da "Da fare" chiude l'app.

@@ -69,3 +69,4 @@ body{background:radial-gradient(120% 55% at 50% 0%,#14233d 0%,#0a111d 62%) fixed
 nav#nav{background:color-mix(in srgb,var(--card) 92%,transparent);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.4)}
 nav#nav button.sel{background:#13263f;color:var(--acc)}
 .gg .n{background:#16a34a}
+.compito.evid{outline:3px solid var(--acc);outline-offset:2px}

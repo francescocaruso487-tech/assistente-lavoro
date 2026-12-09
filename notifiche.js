@@ -42,6 +42,8 @@ function quandoAvvisare(i){ // ms, oppure null
 function testoCosa(i){return [i.cosa,i.persona&&"per "+i.persona,i.con&&"con "+i.con,i.polo,i.contratto].filter(Boolean).join(" · ")}
 function quandoTesto(i){const q=i.scadenza?(i.tipo==="appuntamento"?"il ":"entro ")+fmt(i.scadenza)+(i.ora?" alle "+i.ora:""):"";return q}
 const linkCosa=(i,extra="")=>`${baseApp()}?vedi=${encodeURIComponent(i.id)}${extra}`;
+const linkRomoloApp=i=>baseApp().replace(/[^/]*$/,"")+"romolo/?vedi="+encodeURIComponent(i.id);
+const azioniRomolo=i=>[pulsanteFatto(i),{action:"view",label:"Apri app",url:linkRomoloApp(i),clear:false}];
 function pulsanteFatto(i){return{action:"http",label:"Fatto",url:`${NT.server}/`,method:"POST",clear:true,
  body:JSON.stringify({topic:topicF(),title:"Romolo ha fatto",message:i.cosa,tags:["white_check_mark"],click:linkCosa(i,"&fatto=romolo")})}}
 
@@ -57,11 +59,11 @@ async function pianifica(){
   if(t&&t>ora+2e4&&t<ora+MAX_ANTICIPO){const app=i.tipo==="appuntamento";
    vuoi["p-"+i.id]={firma:t+"|"+i.cosa+"|"+(rom?"R":"F"),msg:{topic:rom?topicR():topicF(),title:app?(i.ora?"Tra "+minutiPrima()+" minuti":"Oggi"):"Da fare oggi",
     message:testoCosa(i)+(i.ora&&!app?" · entro le "+i.ora:"")+(app&&i.ora?" · alle "+i.ora:""),delay:String(Math.floor(t/1000)),tags:[app?"calendar":"bell"],
-    priority:i.priorita==="subito"?4:3,click:rom?undefined:linkCosa(i),actions:rom?[pulsanteFatto(i)]:undefined},quando:t}}
+    priority:i.priorita==="subito"?4:3,click:rom?linkRomoloApp(i):linkCosa(i),actions:rom?azioniRomolo(i):undefined},quando:t}}
   // compito affidato a Romolo: avviso subito (solo se affidato da poco, così un dispositivo nuovo non rimanda tutto)
   if(rom&&i.assegnata&&ora-i.assegnata<2*36e5)
    vuoi["r-"+i.id]={firma:"A|"+i.assegnata,msg:{topic:topicR(),title:"Francesco ti ha assegnato",message:testoCosa(i)+(quandoTesto(i)?" · "+quandoTesto(i):"")+(i.avanzamento?" · "+i.avanzamento:""),
-    tags:["clipboard"],priority:i.priorita==="subito"?4:3,actions:[pulsanteFatto(i)]},once:true}}
+    tags:["clipboard"],priority:i.priorita==="subito"?4:3,click:linkRomoloApp(i),actions:azioniRomolo(i)},once:true}}
  // manda le nuove o cambiate
  for(const [seq,v] of Object.entries(vuoi)){if(inviati[seq]&&inviati[seq].firma===v.firma)continue;
   if(inviati[seq]&&inviati[seq].topic!==v.msg.topic)ntfyCancella(inviati[seq].topic,seq); // passata da te a Romolo o viceversa

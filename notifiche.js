@@ -106,7 +106,9 @@ async function ascoltaCanale(){
 // (nessuna app ntfy lo segue, quindi non suona mai): gli altri dispositivi aperti lo sentono e si aggiornano subito.
 const topicS=()=>topicF()?topicF()+"-s":"";
 const DISP=conf("ass_disp")||(()=>{const x="d"+Math.random().toString(36).slice(2,10);localStorage.setItem("ass_disp",x);return x})();
-function avvisaAltri(){if(topicS()&&navigator.onLine)ntfyManda({topic:topicS(),message:DISP,priority:1}).catch(()=>{})}
+let ultimoAvviso=0,avvisoT=null; // al massimo un campanello ogni 15 secondi
+function avvisaAltri(){if(!topicS()||!navigator.onLine)return;clearTimeout(avvisoT);const att=Math.max(0,ultimoAvviso+15000-Date.now());
+ avvisoT=setTimeout(()=>{ultimoAvviso=Date.now();ntfyManda({topic:topicS(),message:DISP,priority:1}).catch(()=>{})},att)}
 let ntS=null;
 function ascoltaAltri(){
  if(!topicS()||!("EventSource" in window))return;if(ntS)ntS.close();

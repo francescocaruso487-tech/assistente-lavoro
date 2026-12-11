@@ -27,7 +27,7 @@ const PREF=["ass_aspetto","ass_ntfy_ora","ass_ntfy_prima"];
 function prefLocali(){const v={};for(const k of PREF){const x=localStorage.getItem(k);if(x!=null)v[k]=x}return{v,agg:Number(localStorage.getItem("ass_pref_agg")||0)}}
 function setPref(k,val){localStorage.setItem(k,val);localStorage.setItem("ass_pref_agg",String(Date.now()));pianificaSync()}
 function applicaPref(p){if(!p||!p.v)return;const l=prefLocali();
- if((p.agg||0)>l.agg||(l.agg===0&&JSON.stringify(p.v)!==JSON.stringify(l.v))){for(const k of PREF)if(p.v[k]!=null)localStorage.setItem(k,p.v[k]);localStorage.setItem("ass_pref_agg",String(p.agg||0));applicaAspetto()}}
+ if((p.agg||0)>l.agg||(l.agg===0&&JSON.stringify(p.v)!==JSON.stringify(l.v))||((p.agg||0)===l.agg&&JSON.stringify(p.v)>JSON.stringify(l.v))){for(const k of PREF)if(p.v[k]!=null)localStorage.setItem(k,p.v[k]);localStorage.setItem("ass_pref_agg",String(p.agg||0));applicaAspetto()}}
 function applicaAspetto(){const a=localStorage.getItem("ass_aspetto")||"scuro",d=a==="scuro"||(a==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);
  document.documentElement.classList.toggle("scuro",d);document.documentElement.classList.toggle("chiaro",!d);
  document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.content=d?"#0a111d":"#f4f4f6")}
@@ -238,11 +238,13 @@ const safe=async f=>{try{await f();return true}catch(e){console.error(e);status(
 // ---------- Sincronizzazione con Gist privato ----------
 let syncTimer=null, syncing=false, ancora=false;
 const syncMsg=m=>$("#sync").textContent=m;
-function unisci(a=[],b=[]){const m=new Map();for(const x of [...a,...b]){const o=m.get(x.id);if(!o||(x.agg||0)>(o.agg||0))m.set(x.id,x)}return[...m.values()]}
+// Unione deterministica: a parità di "agg" vince sempre la stessa versione e l'ordine è per id,
+// così telefono e PC arrivano allo stesso identico contenuto e non si rimbalzano il Gist all'infinito.
+function unisci(a=[],b=[]){const m=new Map();for(const x of [...a,...b]){const o=m.get(x.id);if(!o||(x.agg||0)>(o.agg||0)||((x.agg||0)===(o.agg||0)&&JSON.stringify(x)>JSON.stringify(o)))m.set(x.id,x)}return[...m.values()].sort((x,y)=>String(x.id)<String(y.id)?-1:String(x.id)>String(y.id)?1:0)}
 function pianificaSync(){if(!conf(K.tok))return;clearTimeout(syncTimer);syncTimer=setTimeout(sincronizza,800)}
 async function gh(path,opt={}){
  const r=await fetch("https://api.github.com"+path,{cache:"no-store",...opt,headers:{"Authorization":"Bearer "+conf(K.tok),"Accept":"application/vnd.github+json","Content-Type":"application/json"}});
- if(!r.ok){const e=new Error("GitHub "+r.status);e.status=r.status;throw e}return r.json()}
+ if(!r.ok){const e=new Error("GitHub "+r.status);e.status=r.status;e.pausa=r.status===429||(r.status===403&&(!!r.headers.get("retry-after")||r.headers.get("x-ratelimit-remaining")==="0"));throw e}return r.json()}
 async function sincronizza(){
  if(!conf(K.tok)||!navigator.onLine)return;if(syncing){ancora=true;return}syncing=true;ancora=false;syncMsg("Sincronizzo…");
  try{
@@ -264,7 +266,7 @@ async function sincronizza(){
   }
   localStorage.setItem(K.gist,gid);localStorage.setItem(K.sync,Date.now());setTimeout(chiudiGiornate,1000);
   syncMsg("Sincronizzato alle "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}));
- }catch(e){console.error(e);syncMsg(e.status===401?"Sincronizzazione: GitHub dice che il codice non è valido o è scaduto (errore 401). Ricrealo e incollalo nelle impostazioni.":(e.status===403||e.status===404)?"Sincronizzazione: il codice GitHub non ha il permesso per i Gist (errore "+e.status+"). Ricrealo spuntando \"gist\".":"Sincronizzazione non riuscita ("+(e.status?"errore "+e.status:"rete")+"), riprovo più tardi.")}
+ }catch(e){console.error(e);if(e.pausa){syncMsg("Sincronizzazione in pausa: GitHub chiede di aspettare qualche minuto, riprovo da solo.");clearTimeout(syncTimer);syncTimer=setTimeout(sincronizza,5*6e4);return}syncMsg(e.status===401?"Sincronizzazione: GitHub dice che il codice non è valido o è scaduto (errore 401). Ricrealo e incollalo nelle impostazioni.":(e.status===403||e.status===404)?"Sincronizzazione: il codice GitHub non ha il permesso per i Gist (errore "+e.status+"). Ricrealo spuntando \"gist\".":"Sincronizzazione non riuscita ("+(e.status?"errore "+e.status:"rete")+"), riprovo più tardi.")}
  finally{syncing=false;if(ancora)setTimeout(sincronizza,500)}
 }
 
